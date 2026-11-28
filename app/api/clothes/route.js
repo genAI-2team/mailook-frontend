@@ -1,12 +1,12 @@
 import { proxyBackend } from "../../lib/backend-proxy.mjs";
 
-async function getPhoto(request, photoId) {
+async function getPhoto(request, clothesId) {
   const headers = { "Cache-Control": "no-store" };
   const authorization = request.headers.get("authorization");
   if (!authorization) return new Response(null, { status: 401, headers });
 
   try {
-    const url = new URL(`/api/clothes/${photoId}/photo`, process.env.BACKEND_URL || "http://localhost:8080");
+    const url = new URL(`/api/clothes/${clothesId}/photo`, process.env.BACKEND_URL || "http://localhost:8080");
     const response = await fetch(url, {
       headers: { Authorization: authorization },
       cache: "no-store",
@@ -29,12 +29,12 @@ async function getPhoto(request, photoId) {
 }
 
 export async function GET(request) {
-  const photoId = new URL(request.url).searchParams.get("photoId");
-  if (photoId !== null) {
-    if (!/^[1-9]\d{0,18}$/.test(photoId)) {
+  const clothesId = new URL(request.url).searchParams.get("clothesId");
+  if (clothesId !== null) {
+    if (!/^[1-9]\d{0,18}$/.test(clothesId)) {
       return Response.json({ message: "옷 번호를 확인해 주세요." }, { status: 400 });
     }
-    return getPhoto(request, photoId);
+    return getPhoto(request, clothesId);
   }
   return proxyBackend(request, "/api/clothes");
 }
