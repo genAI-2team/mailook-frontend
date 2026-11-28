@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getClothes, getClothesPhoto } from "@/api/clothesApi";
+import { getClothes, getClothesPhoto, getStorageLocations } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
-import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS_LABELS } from "@/constants";
+import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, DEFAULT_STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel } from "@/utils/warmth";
 
 const { OUTER, TOP, BOTTOM, SHOES, ACCESSORY, CARRY_ITEM } = CLOTHES_CATEGORY;
@@ -16,26 +16,28 @@ function categoryLabel(category) {
   return entry?.listLabel ?? entry?.label ?? category;
 }
 
-function ClothesPhoto({ id, name }) {
+function ClothesPhoto({ clothesId, name }) {
   const [src, setSrc] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     let photoUrl;
-    getClothesPhoto(id, controller.signal)
-      .then((photo) => {
+    async function loadPhoto() {
+      try {
+        const photo = await getClothesPhoto(clothesId, controller.signal);
         if (!photo || controller.signal.aborted) return;
         photoUrl = URL.createObjectURL(photo);
         setSrc(photoUrl);
-      })
-      .catch(() => {
+      } catch {
         // 사진 요청이 실패하면 카드에 기본 문구를 표시한다.
-      });
+      }
+    }
+    void loadPhoto();
     return () => {
       controller.abort();
       if (photoUrl) URL.revokeObjectURL(photoUrl);
     };
-  }, [id]);
+  }, [clothesId]);
 
   if (!src) return "사진";
   // 인증을 거쳐 받은 blob 주소는 브라우저에서 바로 표시한다.
@@ -43,18 +45,20 @@ function ClothesPhoto({ id, name }) {
   return <img src={src} alt={name} onError={() => setSrc(null)} className="absolute inset-0 size-full object-cover" />;
 }
 
-function ClothesCard({ item }) {
+function ClothesCard({ item, locationName }) {
   return (
     <li className="min-w-0">
       <article>
         <div className="relative grid aspect-[5/4] place-items-center overflow-hidden rounded-xl bg-photo text-xs text-sub">
-          {item.hasPhoto ? <ClothesPhoto id={item.id} name={item.name} /> : "사진"}
-          {item.stored && <StatusBadge>{STORAGE_STATUS_LABELS.STORED}</StatusBadge>}
+          {item.imageUrl ? <ClothesPhoto clothesId={item.clothesId} name={item.name} /> : "사진"}
+          {item.storageStatus && item.storageStatus !== DEFAULT_STORAGE_STATUS && (
+            <StatusBadge>{STORAGE_STATUS_LABELS[item.storageStatus]}</StatusBadge>
+          )}
         </div>
         <div className="mt-2 flex items-start justify-between gap-2">
           <h2 className="font-bold leading-6">{item.name}</h2>
           <Button
-            href={`/closet/${item.id}`}
+            href={`/closet/${item.clothesId}`}
             variant="text"
             size="sm"
             aria-label={`${item.name} 상세 보기`}
@@ -72,7 +76,7 @@ function ClothesCard({ item }) {
               <circle cx="8" cy="6.5" r="1.4" />
             </svg>
             <span className="sr-only">보관 위치 </span>
-            {item.location ?? "지정 없음"}
+            {item.storageLocationId == null ? "지정 없음" : locationName ?? "위치 확인 불가"}
           </p>
         </div>
       </article>
@@ -102,27 +106,44 @@ function ClosetList() {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [category, setCategory] = useState(null);
+  const [storageStatus, setStorageStatus] = useState(null);
   const [page, setPage] = useState(1);
   const clothes = result?.clothes ?? [];
-  const filtered = category
-    ? clothes.filter((item) => item.category === category)
-    : clothes;
   const start = (page - 1) * PAGE_SIZE;
 
   useEffect(() => {
     const controller = new AbortController();
-    getClothes(controller.signal)
-      .then((items) => {
-        if (!controller.signal.aborted) setResult({ clothes: items });
-      })
-      .catch(() => {
+    async function loadCloset() {
+      try {
+        const [items, locations] = await Promise.all([
+          getClothes({ category, storageStatus, signal: controller.signal }),
+          getStorageLocations(controller.signal).catch(() => []),
+        ]);
+        if (!controller.signal.aborted) {
+          setResult({
+            clothes: items,
+            locationNames: new Map(locations.map(({ storageLocationId, name }) => [storageLocationId, name])),
+          });
+        }
+      } catch {
         if (!controller.signal.aborted) setResult({ error: true });
-      });
+      }
+    }
+    void loadCloset();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, category, storageStatus]);
 
   function selectCategory(nextCategory) {
+    if (nextCategory === category) return;
     setCategory(nextCategory);
+    setResult(null);
+    setPage(1);
+  }
+
+  function selectStorageStatus(nextStatus) {
+    if (nextStatus === storageStatus) return;
+    setStorageStatus(nextStatus);
+    setResult(null);
     setPage(1);
   }
 
@@ -131,7 +152,7 @@ function ClosetList() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">내 옷장</h1>
-          {result?.clothes && <p className="mt-1 text-sm text-sub">등록한 옷 {clothes.length}벌</p>}
+          {result?.clothes && <p className="mt-1 text-sm text-sub">옷 {clothes.length}종</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button href="/wear/history" variant="secondary">착용 기록</Button>
@@ -149,6 +170,15 @@ function ClosetList() {
         ))}
       </div>
 
+      <div role="group" aria-label="보관 상태" className="mt-3 flex flex-wrap gap-2">
+        <Chip selected={storageStatus === null} onClick={() => selectStorageStatus(null)}>모든 보관 상태</Chip>
+        {Object.entries(STORAGE_STATUS_LABELS).map(([value, label]) => (
+          <Chip key={value} selected={storageStatus === value} onClick={() => selectStorageStatus(value)}>
+            {label}
+          </Chip>
+        ))}
+      </div>
+
       <div className="mt-6">
         {!result && <Loading message="옷 목록을 불러오는 중…" />}
         {result?.error && (
@@ -161,18 +191,24 @@ function ClosetList() {
             }}
           />
         )}
-        {result?.clothes && (filtered.length ? (
+        {result?.clothes && (clothes.length ? (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-            {filtered.slice(start, start + PAGE_SIZE).map((item) => <ClothesCard key={item.id} item={item} />)}
+            {clothes.slice(start, start + PAGE_SIZE).map((item) => (
+              <ClothesCard
+                key={item.clothesId}
+                item={item}
+                locationName={result.locationNames.get(item.storageLocationId)}
+              />
+            ))}
           </ul>
         ) : (
-          <EmptyState title={category ? "이 카테고리에 등록한 옷이 없어요" : "등록한 옷이 없어요"} />
+          <EmptyState title={category || storageStatus ? "선택한 조건에 맞는 옷이 없어요" : "등록한 옷이 없어요"} />
         ))}
       </div>
 
-      {filtered.length > 0 && (
+      {clothes.length > 0 && (
         <div className="mt-auto flex justify-center pt-14">
-          <Pagination page={page} totalPages={Math.ceil(filtered.length / PAGE_SIZE)} onChange={setPage} />
+          <Pagination page={page} totalPages={Math.ceil(clothes.length / PAGE_SIZE)} onChange={setPage} />
         </div>
       )}
     </>
