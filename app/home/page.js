@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import HomePreview from "./HomePreview";
+import { Loading } from "@/components/common";
+import styles from "./Home.module.css";
 
 // 공통 디자인 및 컴포넌트 미지정: 비활성 버튼, TEXT-L/R 테스트 버튼 10개,
 // 테두리 있는 버튼의 hover. 일반 버튼 디자인 적용에서 이 세 항목은 제외.
@@ -19,6 +21,18 @@ async function HomeContent() {
   return <HomePreview dateLabel={dateLabel} dateTime={dateTime} />;
 }
 export default function HomePage() {
-  return <Suspense fallback={<p>홈 화면을 불러오고 있습니다…</p>}><HomeContent /></Suspense>;
+  return (
+    <Suspense fallback={
+      <main className={styles.main}>
+        <Loading
+          variant="cards"
+          title="오늘 날씨에 맞는 조합을 고르고 있어요"
+          message="날씨와 내 옷장을 함께 보고 있어요."
+        />
+      </main>
+    }>
+      <HomeContent />
+    </Suspense>
+  );
 }
 
