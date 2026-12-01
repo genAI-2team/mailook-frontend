@@ -2,17 +2,19 @@
 "use client";
 
 import {
-  createClothes,
+  classifyClothes,
   createStorageLocation,
   getStorageLocations,
 } from "@/api/clothesApi";
+import { useAuth } from "@/app/context/AuthContext";
+import api from "@/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented,
-  Select, WarmthPicker, useToast,
+  Select, Stepper, WarmthPicker, useToast,
 } from "@/components/common";
-import { levelToClo } from "@/utils/warmth";
+import { cloToLevel, levelToClo } from "@/utils/warmth";
 import {
   CLOTHES_CATEGORY,
   CLOTHES_CATEGORIES,
@@ -46,10 +48,53 @@ const DEFAULT_STORAGE_LOCATIONS = [
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTO_SIDE = 640;
+
+function storageKey(userId, photoKey) {
+  return `mailook:closet-photo:${userId}:${photoKey}`;
+}
+
+async function saveLocalPhoto(userId, file) {
+  const photoKey = crypto.randomUUID();
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    try {
+      localStorage.setItem(storageKey(userId, photoKey), canvas.toDataURL("image/jpeg", 0.75));
+    } catch {
+      throw new Error("브라우저에 사진을 저장할 수 없어요. 저장 공간을 확인해 주세요.");
+    }
+    return photoKey;
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function registerClothesWithLocalPhoto(userId, clothesData, file) {
+  const photoKey = await saveLocalPhoto(userId, file);
+  const form = new FormData();
+  form.append("data", new Blob([JSON.stringify({ ...clothesData, photoKey })], { type: "application/json" }));
+  try {
+    return await api.post("/api/clothes", form, { baseURL: "" });
+  } catch (error) {
+    // 요청이 거절된 경우에만 지운다. 통신이 끊겼으면 서버에 등록됐을 수 있다.
+    if (error.response?.status >= 400 && error.response.status < 500) {
+      try { localStorage.removeItem(storageKey(userId, photoKey)); } catch { /* 저장소를 사용할 수 없는 상태다. */ }
+    }
+    throw error;
+  }
+}
 
 export default function Closet() {
   const router = useRouter();
-  const photoInputRef = useRef(null);
+  const { user, isRestoring } = useAuth();
   const { showToast } = useToast();
   const [saveError, setSaveError] = useState("");
   const [photoError, setPhotoError] = useState("");
@@ -59,6 +104,12 @@ export default function Closet() {
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
+  const classificationRequest = useRef(null);
+  const [classifying, setClassifying] = useState(false);
+  const [classification, setClassification] = useState(null);
+  const [classificationError, setClassificationError] = useState("");
+
+  useEffect(() => () => classificationRequest.current?.abort(), []);
 
   useEffect(() => () => {
     if (imagePreview) URL.revokeObjectURL(imagePreview);
@@ -127,8 +178,8 @@ export default function Closet() {
 
   // 이미지 선택 및 미리보기
 
-  const handleImage = (file) => {
-    if (!file) return;
+  const handleImage = async (file) => {
+    if (!file || savingRef.current) return;
 
     if (!PHOTO_TYPES.includes(file.type) || file.size === 0 || file.size > MAX_PHOTO_BYTES) {
       setPhotoError("10MB 이하의 JPG, PNG, GIF 사진을 선택해 주세요.");
@@ -139,6 +190,41 @@ export default function Closet() {
 
     setPhotoError("");
     setImagePreview(URL.createObjectURL(file));
+
+    classificationRequest.current?.abort();
+    const request = new AbortController();
+    classificationRequest.current = request;
+    setClassifying(true);
+    setClassification(null);
+    setClassificationError("");
+
+    try {
+      const result = await classifyClothes(file, request.signal);
+      if (request.signal.aborted) return;
+      if (!result?.name || !result.subType || !Object.hasOwn(CLOTHES_CATEGORIES, result.category)
+          || !Object.hasOwn(MATERIAL_LABELS, result.material)) {
+        throw new Error("분류 결과의 필수 항목을 확인할 수 없습니다.");
+      }
+
+      setName(result.name);
+      setCategory(result.category);
+      setSubType(result.subType);
+      setMaterial(result.material);
+      setWarmth(result.clo == null ? DEFAULT_WARMTH_LEVEL : cloToLevel(result.clo));
+      setBreathability(result.breathability ?? BREATHABILITY_OPTIONS[0].value);
+      setNeckCover(result.neckCover);
+      setClassification(result);
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setClassificationError(error.response?.data?.error?.message
+          || error.response?.data?.message || "AI 분류에 실패했습니다.");
+      }
+    } finally {
+      if (classificationRequest.current === request) {
+        classificationRequest.current = null;
+        if (!request.signal.aborted) setClassifying(false);
+      }
+    }
   };
 
   // 보관 위치 등록
@@ -173,8 +259,12 @@ export default function Closet() {
 
   const handleSave = async () => {
 
-    if (savingRef.current) return;
+    if (savingRef.current || classificationRequest.current) return;
     setSaveError("");
+    if (user?.userId == null) {
+      setSaveError("로그인한 뒤 옷을 등록해 주세요.");
+      return;
+    }
 
     if (!imageFile) {
       setSaveError("옷 사진을 첨부해 주세요.");
@@ -191,6 +281,12 @@ export default function Closet() {
       ? [storageLocationId, ...pieces.map((locationId) => locationId ?? storageLocationId)]
       : [storageLocationId];
 
+    // AI의 보온력 원본은 사용자가 화면의 단계를 바꾸기 전까지 유지한다.
+    const clo = isCarryItem ? null
+      : classification?.clo != null && warmth === cloToLevel(classification.clo)
+        ? classification.clo
+        : Number(levelToClo(warmth).toFixed(2));
+
     // 백엔드 DTO에 전달할 JSON 데이터
     const clothesData = {
       name: name.trim(),
@@ -198,7 +294,7 @@ export default function Closet() {
       subType: subType,
       material: material,
 
-      clo: isCarryItem ? null : Number(levelToClo(warmth).toFixed(2)),
+      clo,
 
       breathability: isCarryItem ? null : breathability,
 
@@ -206,9 +302,10 @@ export default function Closet() {
         category === CLOTHES_CATEGORY.TOP ? neckCover : false,
 
       storageStatus: storageStatus,
-
-      userEdited: true,
     };
+    clothesData.userEdited = !classification || [
+      "name", "category", "subType", "material", "clo", "breathability", "neckCover",
+    ].some((field) => clothesData[field] !== classification[field]);
 
     savingRef.current = true;
     setSaving(true);
@@ -231,7 +328,7 @@ export default function Closet() {
       }
 
       const storageLocations = locationIds.map((id) => ({ storageLocationId: resolvedIds.get(id) }));
-      await createClothes({
+      await registerClothesWithLocalPhoto(user.userId, {
         ...clothesData,
         ...(multiple ? { pieces: storageLocations } : storageLocations[0]),
       }, imageFile);
@@ -243,7 +340,8 @@ export default function Closet() {
 
     } catch (error) {
 
-      setSaveError(error.response?.data?.message || "옷을 등록하지 못했습니다.");
+      setSaveError(error.response?.data?.message || (error.isAxiosError ? null : error.message)
+        || "옷을 등록하지 못했습니다.");
 
     } finally {
 
@@ -264,6 +362,7 @@ export default function Closet() {
   const categoryOptions = Object.entries(CLOTHES_CATEGORIES).map(([value, { label }]) => ({ value, label }));
   const materialOptions = Object.entries(MATERIAL_LABELS).map(([value, label]) => ({ value, label }));
   const statusOptions = Object.entries(STORAGE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
+  const subTypeOptions = [...CLOTHES_CATEGORIES[category].types, "기타"];
 
   return (
     <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-6 py-8 md:px-10">
@@ -278,31 +377,21 @@ export default function Closet() {
             previewUrl={imagePreview}
             onSelect={handleImage}
           />
-          {!imagePreview && (
-            <>
-              <Input
-                ref={photoInputRef}
-                type="file"
-                accept={PHOTO_TYPES.join(",")}
-                hidden
-                onChange={(event) => {
-                  handleImage(event.target.files?.[0]);
-                  event.target.value = "";
-                }}
-              />
-              <Button variant="secondary" className="w-full" onClick={() => photoInputRef.current?.click()}>
-                다른 사진으로 바꾸기
-              </Button>
-            </>
-          )}
           {photoError && <AlertBox message={photoError} />}
+          {classificationError && (
+            <AlertBox message={`${classificationError} 옷 정보를 직접 입력해 등록할 수 있어요.`} />
+          )}
           <p className="text-xs text-sub">쇼핑몰 상품 사진을 저장해서 올려도 돼요.</p>
         </section>
 
-        <section className="flex min-w-0 flex-col gap-5">
+        <fieldset disabled={classifying} aria-busy={classifying} className="flex min-w-0 flex-col gap-5">
           <div>
             <h2 className="text-lg font-bold">AI 분류 결과</h2>
-            <p className="mt-1 text-sm text-sub">AI가 채워둔 값이에요. 다르면 직접 고쳐주세요.</p>
+            <p role="status" className="mt-1 text-sm text-sub">
+              {classifying ? "AI가 사진을 분류하고 있어요…"
+                : classification ? "AI가 채운 값을 확인하고 필요하면 고쳐주세요."
+                  : "사진을 올리면 AI가 옷 정보를 채워줘요."}
+            </p>
           </div>
           <Input
             label="이름"
@@ -318,7 +407,7 @@ export default function Closet() {
               setSubType(CLOTHES_CATEGORIES[value].types[0]);
               setMaterial(DEFAULT_MATERIAL);
             }} />
-            <Select label="종류" options={CLOTHES_CATEGORIES[category].types} value={subType} onChange={(value) => {
+            <Select label="종류" options={subTypeOptions} value={subType} onChange={(value) => {
               setSubType(value);
               setMaterial(DEFAULT_MATERIAL);
             }} />
@@ -392,22 +481,11 @@ export default function Closet() {
               <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
                 <div role="group" aria-label="몇 벌인가요?" className="flex items-center gap-2">
                   <span className="text-sm text-sub">몇 벌인가요?</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label="한 벌 줄이기"
-                    disabled={pieces.length <= 1}
-                    className="w-8"
-                    onClick={() => setPieces((previous) => previous.length > 1 ? previous.slice(0, -1) : previous)}
-                  >−</Button>
-                  <output className="min-w-8 text-center text-sm font-bold">{pieces.length + 1}벌</output>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label="한 벌 추가"
-                    className="w-8"
-                    onClick={() => setPieces((previous) => [...previous, null])}
-                  >+</Button>
+                  <Stepper value={pieces.length + 1} min={2} unitLabel={`${pieces.length + 1}벌`}
+                    decreaseLabel="한 벌 줄이기" increaseLabel="한 벌 추가"
+                    onChange={(count) => setPieces((previous) =>
+                      count > previous.length + 1 ? [...previous, null] : previous.slice(0, count - 1)
+                    )} />
                 </div>
                 {pieces.map((piece, index) => (
                   <div key={index} className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3">
@@ -438,11 +516,11 @@ export default function Closet() {
           {saveError && <AlertBox message={saveError} />}
           <div className="flex justify-end gap-3 border-t border-line pt-5">
             <Button href="/closet" variant="secondary">취소</Button>
-            <Button onClick={handleSave} disabled={saving || loadingLocations}>
+            <Button onClick={handleSave} disabled={saving || loadingLocations || isRestoring}>
               {saving ? "저장 중…" : "옷장에 저장"}
             </Button>
           </div>
-        </section>
+        </fieldset>
       </div>
 
       <Modal
