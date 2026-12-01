@@ -25,7 +25,7 @@ export default function Login() {
   const { user, login, logout, isRestoring, authError, retryRestore } = useAuth();
   // useState는 화면에서 기억할 값을 만든다. set으로 시작하는 함수를 호출하면 값이 바뀌고 화면도 갱신된다.
   // 입력창에 적힌 이메일과 비밀번호를 저장한다.
-  const [loginInput, setLoginInput] = useState({ email: "jdhdh@hanmail.net", password: "ver3r2" });
+  const [loginInput, setLoginInput] = useState({ email: "abc11@gmail.com", password: "v1234" });
   const [showPassword, setShowPassword] = useState(false);
   // 입력창 아래에 표시할 오류를 저장한다. 예: errors.email은 이메일 안내 문구이다.
   const [errors, setErrors] = useState({});
@@ -97,15 +97,25 @@ export default function Login() {
           // 4. 로그인 요청 후 발급받은 JWT는 API 함수가 localStorage에 저장한다.
           // await는 서버 응답을 기다린다는 뜻이다. 이메일 앞뒤 공백만 제거하고 비밀번호는 그대로 전달한다.
           logExecution("CALL Login.handleLogin → AuthContext.login");
-          await login({ email: loginInput.email.trim(),
+          const authenticatedUser = await login({ email: loginInput.email.trim(),
             password: loginInput.password });
+          // [2026-12-01] 서버가 인증된 user_id로 HOME을 조회한 결과만 신뢰한다.
+          // 응답이 없는 구버전 백엔드는 임의로 메인으로 보내지 않고 오류로 안내한다.
+          if (typeof authenticatedUser.hasHome !== "boolean") {
+            throw new Error("집 등록 여부를 확인하지 못했습니다. 백엔드를 재시작한 후 다시 로그인해 주세요.");
+          }
+          const hasHome = authenticatedUser.hasHome;
+          logExecution(`HOME_CHECK userId=${authenticatedUser.userId} hasHome=${hasHome}`);
           // 5. Context에 저장한 사용자 정보는 헤더와 다른 화면에서도 사용할 수 있다.
           setShowPassword(false);
           // 로그인 후 입력칸에 비밀번호 등이 남지 않도록 두 입력값을 비운다.
           setLoginInput({ email: "", password: "" });
           setMessage("로그인되었습니다.");
-          logExecution("NAVIGATE Login.handleLogin → /: 화면 이동 요청");
-          router.push("/");
+          // [2026-12-01] HOME이 없으면 계정 확인 화면을 생략하고 바로 집·활동 장소를 입력한다.
+          // 기존 로그인 계정은 유지하며 저장·뒤로·닫기 후에는 메인으로 이동한다.
+          const destination = hasHome ? "/" : "/places?mode=complete-places";
+          logExecution(`NAVIGATE Login.handleLogin → ${destination}`);
+          router.replace(destination);
         } catch (error) {
           logExecution("ERROR Login.handleLogin: 화면에 오류 표시");
           // DORMANT는 '휴면상태인 회원입니다.', WITHDRAWN은 탈퇴 안내 등 서버 메시지를 표시한다.

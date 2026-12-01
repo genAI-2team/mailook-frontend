@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import PlaceTimeInput from "./PlaceTimeInput";
 import { useRouter } from "next/navigation";
 import { trace, logExecution } from "@/app/lib/logger";
 // [변경 전 — 2026-11-28] import styles from "./info.module.css";
@@ -18,89 +19,23 @@ import { useAuth } from "@/app/context/AuthContext";
 // [변경 후 — 2026-11-28] PlaceController와 연결되는 공통 장소 API를 사용한다.
 import { saveSignupPlaces } from "@/api/placeApi";
 // [변경 전 — 2026-11-28] import { DAYS, ENVIRONMENTS, INDOOR_TEMPS, validatePlaces, buildPlacesPayload } from "./place-form.mjs";
-import { DAYS, ENVIRONMENTS, INDOOR_TEMPS, validatePlaces, buildPlacesPayload, toTimeValue, searchPlaceAddresses } from "./place-form.mjs";
+import { DAYS, ENVIRONMENTS, INDOOR_TEMPS, validatePlaces, buildPlacesPayload, searchPlaceAddresses } from "./place-form.mjs";
 
 // [신규 — 2026-11-28] 시·분은 목록 선택과 직접 입력을 지원하고, 시계는 브라우저 시간 선택창을 연다.
-function PlaceTimeInput({ id, label, name, value, onChange, error }) {
-  const initialHour = Number(value.split(":")[0] || 0);
-  const [period, setPeriod] = useState(initialHour >= 12 ? "PM" : "AM");
-  const [hour, setHour] = useState(String(initialHour % 12 || 12).padStart(2, "0"));
-  const [minute, setMinute] = useState(value.split(":")[1] || "00");
-  const [openPart, setOpenPart] = useState(null);
-  const nativeTime = useRef(null);
-
-  function commit(nextPeriod, nextHour, nextMinute) {
-    onChange(toTimeValue(nextPeriod, nextHour, nextMinute));
-  }
-
-  function changePart(part, text) {
-    if (!/^\d{0,2}$/.test(text)) return;
-    if (part === "hour") { setHour(text); commit(period, text, minute); }
-    else { setMinute(text); commit(period, hour, text); }
-  }
-
-  function openPicker() {
-    if (nativeTime.current?.showPicker) {
-      try { nativeTime.current.showPicker(); return; } catch { /* 지원되지 않으면 기본 입력에 포커스한다. */ }
-    }
-    nativeTime.current?.focus();
-    nativeTime.current?.click();
-  }
-
-  function partInput(part, text, max, caption) {
-    function choose(number) {
-      changePart(part, String(number).padStart(2, "0"));
-      setOpenPart(null);
-    }
-    return <div className={styles.timePart}>
-      <input id={id + "-" + part} aria-label={label + " " + caption} type="text" inputMode="numeric" autoComplete="off" maxLength={2}
-        role="combobox" aria-expanded={openPart === part} aria-controls={id + "-" + part + "-options"} aria-autocomplete="list" aria-invalid={!!error}
-        placeholder={caption} value={text} onFocus={event => { event.target.select(); setOpenPart(part); }}
-        onClick={() => setOpenPart(part)} onChange={event => changePart(part, event.target.value)}
-        onBlur={() => { setOpenPart(null); if (/^\d{1,2}$/.test(text)) { if (part === "hour") setHour(text.padStart(2, "0")); else setMinute(text.padStart(2, "0")); } }}
-        onKeyDown={event => {
-          if (event.key === "Escape" || event.key === "Enter") { if (openPart === part) event.preventDefault(); setOpenPart(null); }
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            const min = part === "hour" ? 1 : 0;
-            const range = max - min + 1;
-            const next = (Number(text) - min + (event.key === "ArrowDown" ? 1 : -1) + range) % range + min;
-            changePart(part, String(next).padStart(2, "0")); setOpenPart(part);
-          }
-        }} />
-      {openPart === part && <div id={id + "-" + part + "-options"} role="listbox" aria-label={label + " " + caption + " 선택"} className={styles.timeOptions}>
-        {Array.from({ length: part === "hour" ? 12 : 60 }, (_, index) => {
-          const number = part === "hour" ? index + 1 : index;
-          return <button key={number} type="button" role="option" tabIndex={-1} aria-selected={Number(text) === number}
-            onMouseDown={event => event.preventDefault()} onClick={() => choose(number)}>{String(number).padStart(2, "0")}</button>;
-        })}
-      </div>}
-    </div>;
-  }
-
-  return <div className={styles.field}>
-    <label htmlFor={id + "-hour"}>{label}</label>
-    <div className={styles.timeInput} role="group" aria-label={label} data-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}>
-      <select aria-label={label + " 오전/오후"} value={period} onChange={event => { setPeriod(event.target.value); commit(event.target.value, hour, minute); }}>
-        <option value="AM">오전</option><option value="PM">오후</option>
-      </select>
-      {partInput("hour", hour, 12, "시")}
-      <span aria-hidden="true">:</span>
-      {partInput("minute", minute, 59, "분")}
-      <button type="button" className={styles.clockButton} aria-label={label + " 시간 선택창 열기"} onClick={openPicker}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></svg>
-      </button>
-      <input ref={nativeTime} className={styles.nativeTime} type="time" name={name} value={value} tabIndex={-1} aria-label={label + " 기본 시간 선택"}
-        onChange={event => { const next = event.target.value; const h = Number(next.split(":")[0]); setPeriod(h >= 12 ? "PM" : "AM"); setHour(String(h % 12 || 12).padStart(2, "0")); setMinute(next.split(":")[1] || "00"); onChange(next); }} />
-    </div>
-    {error && <p id={id + "-error"} className={styles.error} role="alert">{error}</p>}
-  </div>;
-}
-
 /** 회원가입 두 번째 단계. 집과 활동 장소의 기본 정보를 입력하는 화면이다. */
 // [변경 전 — 2026-11-28] export default function Info() {
-export default function Places() {
+export default function Places({ returnToHome = false }) {
   const router = useRouter();
+  // [2026-12-01] HOME 보완 등록에서 브라우저 뒤로가기도 메인으로 보낸다.
+  useEffect(() => {
+    if (!returnToHome) return;
+    if (!window.history.state?.mailookPlaceCompletion) {
+      window.history.pushState({ ...window.history.state, mailookPlaceCompletion: true }, "", window.location.href);
+    }
+    const goHome = () => router.replace("/");
+    window.addEventListener("popstate", goHome);
+    return () => window.removeEventListener("popstate", goHome);
+  }, [returnToHome, router]);
   const { user, isRestoring } = useAuth();
 
   // [?? ?] ??? ? trace ?? useEffect?? ?? ?? ??? ????.
@@ -324,7 +259,9 @@ export default function Places() {
       // [변경 전 — 2026-11-28] await saveInfo(buildPlacesPayload(input, positions));
       // [변경 후 — 2026-11-28] POST /api/places/signup → PlaceController.insert
       await saveSignupPlaces(buildPlacesPayload(input, positions));
-      router.push("/signup/preference");
+      // 기존 회원의 장소 보완은 메인으로, 신규 가입은 원래 성향 입력 단계로 이동한다.
+      if (returnToHome) router.replace("/");
+      else router.push("/signup/preference");
     } catch (error) {
       setSaveMessage(error.message);
     } finally {
@@ -435,7 +372,15 @@ export default function Places() {
             {saveMessage && <AlertBox title="기본 정보를 저장하지 못했어요" message={saveMessage} />}
             {/* [변경 전 — 2026-11-27] disabled={busy || !input.location_consent} */}
             {/* [변경 후 — 2026-11-27] 회원 정보가 확인된 경우에만 저장을 허용한다. */}
-            <div className={styles.actions}><Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button><Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : "저장하고 다음"}</Button></div>
+            {/* [변경 전 — 2026-11-28] <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button> */}
+            {/* [변경 후 — 2026-11-28] 회원 확인이 끝나고 닉네임이 없는 경우에만 이전 버튼을 표시한다. */}
+            <div className={styles.actions}>
+              {returnToHome && <><Button variant="secondary" disabled={busy} onClick={() => router.replace("/")}>뒤로</Button><Button variant="text" disabled={busy} onClick={() => router.replace("/")}>닫기</Button></>}
+              {!returnToHome && !isRestoring && !user?.nickname && (
+                <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button>
+              )}
+              <Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : returnToHome ? "저장하고 메인으로" : "저장하고 다음"}</Button>
+            </div>
           </form>
         </section>
       </main>
