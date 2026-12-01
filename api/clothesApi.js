@@ -1,5 +1,4 @@
 import api from "@/api/client";
-import { authHeaders } from "@/api/authToken";
 
 export async function getClothes({ category, storageStatus, signal } = {}) {
   return await api.get("/api/clothes", {
@@ -9,11 +8,18 @@ export async function getClothes({ category, storageStatus, signal } = {}) {
   });
 }
 
-export async function getClothesPhoto(clothesId, signal) {
-  const query = new URLSearchParams({ clothesId: String(clothesId) });
-  const response = await fetch(`/api/clothes?${query}`, { headers: authHeaders(), signal });
-  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) return null;
-  return await response.blob();
+export async function getClothesDetail(clothesId, signal) {
+  return await api.get("/api/clothes", {
+    baseURL: "",
+    params: { detailId: clothesId },
+    signal,
+  });
+}
+
+export async function classifyClothes(image, signal) {
+  const form = new FormData();
+  form.append("image", image);
+  return await api.post("/api/clothes/classify", form, { baseURL: "", signal });
 }
 
 export async function createClothes(clothesData, image) {
