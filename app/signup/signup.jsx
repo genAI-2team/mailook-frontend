@@ -142,8 +142,8 @@ export default function Signup() {
       acceptAuthenticatedUser(registeredUser);
       // [변경 전 — 2026-11-28] router.push("/signup/info");
       // [변경 후 — 2026-11-28] 회원가입 성공 후 /places로 이동한다.
-      logExecution("NAVIGATE Signup.handleNext → /places");
-      router.push("/places");
+      logExecution("NAVIGATE Signup.handleNext → /places?mode=signup");
+      router.push("/places?mode=signup");
     } catch (error) {
       setMessage(error.message || "회원가입에 실패했습니다. 다시 시도해 주세요.");
       if (error.code === "DUPLICATE_EMAIL") {
