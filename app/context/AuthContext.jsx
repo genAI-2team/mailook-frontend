@@ -82,7 +82,9 @@ export function AuthProvider({ children }) {
     logExecution("ENTER AuthContext.login");
     const result = await maiLookLoginRequest("/login", credentials);
     // [변경 후 — 2026-11-27] 로그인/회원가입 성공 결과를 동일한 상태 설정으로 처리한다.
-    return acceptAuthenticatedUser(result);
+    const loginUser = acceptAuthenticatedUser(result);
+    // HOME 여부는 서버의 인증된 회원 조회 결과이며 로그인 후 이동 판단에만 사용한다.
+    return { ...loginUser, hasHome: result.hasHome };
   }
 
   // [변경 전 — 2026-11-27] 아래 상태 설정은 login 함수에서만 실행했다.

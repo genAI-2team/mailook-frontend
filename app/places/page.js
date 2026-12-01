@@ -4,6 +4,8 @@ import PlaceUpdate from "./pupdate/pupdate";
 export const metadata = { title: "MaiLook | 장소·일정" };
 export default async function Page({ searchParams }) {
   const params = await searchParams;
+  // 기존 회원의 HOME 보완 등록은 저장/취소 후 메인으로 이동한다.
+  if (params?.mode === "complete-places") return <Places returnToHome />;
   return params?.mode === "signup" ? <Places /> : <PlaceUpdate />;
 }
 
