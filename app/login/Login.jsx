@@ -108,8 +108,8 @@ export default function Login() {
           router.push("/");
         } catch (error) {
           logExecution("ERROR Login.handleLogin: 화면에 오류 표시");
-          // 서버가 요청을 거절했거나 통신에 실패하면 안내 문구를 보여 준다.
-          setMessage(error.message || "로그인하지 못했습니다. 이미 탈퇴한 회원입니다.");
+          // DORMANT는 '휴면상태인 회원입니다.', WITHDRAWN은 탈퇴 안내 등 서버 메시지를 표시한다.
+          setMessage(error.message || "로그인하지 못했습니다. 다시 시도해 주세요.");
         } finally {
           // 성공과 실패에 관계없이 대기 상태를 끝내 버튼을 다시 사용할 수 있게 한다.
           // 로그인 요청 처리가 끝났다는 상태로 변경하는 코드로 로그인에 실패해도 버튼이 계속 비활성화된 채로 남지 않습니다.

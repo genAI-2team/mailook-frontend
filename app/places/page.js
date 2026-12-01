@@ -1,7 +1,11 @@
 // [변경 후 — 2026-11-28] 회원가입 기본 정보 화면을 /places로 이동한다.
 import Places from "./places";
+import PlaceUpdate from "./pupdate/pupdate";
 export const metadata = { title: "MaiLook | 장소·일정" };
-export default Places;
+export default async function Page({ searchParams }) {
+  const params = await searchParams;
+  return params?.mode === "signup" ? <Places /> : <PlaceUpdate />;
+}
 
 // [변경 전 — 2026-11-28] 기존 /places 기본 페이지
 // import { Button } from "@/components/common";
