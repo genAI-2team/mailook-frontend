@@ -1,5 +1,5 @@
 /** 서버 전용 프록시. JWT Authorization 헤더를 백엔드에 전달한다. */
-export async function proxyBackend(request, path) {
+export async function proxyBackend(request, path, { timeoutMs = 15_000 } = {}) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
     return Response.json({ message: "허용되지 않은 요청입니다." }, { status: 403 });
@@ -18,7 +18,7 @@ export async function proxyBackend(request, path) {
       method: request.method, headers,
       body: ["GET", "HEAD"].includes(request.method) ? undefined
         : isMultipart ? await request.arrayBuffer() : await request.text(),
-      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(15000),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
     });
     const resultHeaders = new Headers({ "Cache-Control": "no-store" });
     if (response.status === 204) return new Response(null, { status: 204, headers: resultHeaders });
