@@ -1,3 +1,11 @@
+// [변경 후 — 2026-11-28] 내 계정 화면을 account.jsx로 분리한다.
+import Account from "./account";
+
+export default function Page() {
+  return <Account />;
+}
+
+/* [변경 전 — 2026-11-28]
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -17,3 +25,4 @@ export default function Page() {
     </main>
   );
 }
+*/

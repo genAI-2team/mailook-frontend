@@ -14,9 +14,22 @@ import { useAuth } from "../context/AuthContext";
 
 // [변경 전 — 2026-11-26] 회원가입 계정 입력 UI. 다음 버튼은 기본 정보 화면으로 이동한다.
 /** [변경 후 — 2026-11-26] 회원 등록에 성공한 경우에만 기본 정보 화면으로 이동한다. */
-export default function Signup() {
+export default function Signup({ completePlaces = false }) {
   const router = useRouter();
-  const { acceptAuthenticatedUser } = useAuth();
+  const { acceptAuthenticatedUser, user, isRestoring } = useAuth();
+
+  // [2026-12-01] 기존 회원의 정보 보완 경로에서 브라우저 뒤로가기는 메인으로 보낸다.
+  // Next.js history 정보를 보존한다. 탭/브라우저 자체 종료는 이동을 실행할 수 없다.
+  useEffect(() => {
+    if (!completePlaces) return;
+    if (!isRestoring && !user) { router.replace("/login"); return; }
+    if (!window.history.state?.mailookCompletePlaces) {
+      window.history.pushState({ ...window.history.state, mailookCompletePlaces: true }, "", window.location.href);
+    }
+    const goHome = () => router.replace("/");
+    window.addEventListener("popstate", goHome);
+    return () => window.removeEventListener("popstate", goHome);
+  }, [completePlaces, isRestoring, user, router]);
 
   // [?? ?] ??? ? trace ?? useEffect?? ?? ?? ??? ????.
   // ???? ??? ? ???? logger? new Date()? ?? ??? ? ???? ?? ??.
@@ -97,6 +110,11 @@ export default function Signup() {
   // [변경 전 — 2026-11-26] function handleNext(event) {
   // [변경 후 — 2026-11-26] async/await로 회원 등록 응답을 기다린다.
   async function handleNext(event) {
+    // 기존 회원은 계정 생성/비밀번호 입력 없이 장소 단계로 이동한다.
+    if (completePlaces) {
+      if (user && !isRestoring) router.replace("/places?mode=complete-places");
+      return;
+    }
     logUiEvent(event, "Signup.handleNext");
     logExecution("ENTER Signup.handleNext");
     if (busy) {
@@ -142,8 +160,8 @@ export default function Signup() {
       acceptAuthenticatedUser(registeredUser);
       // [변경 전 — 2026-11-28] router.push("/signup/info");
       // [변경 후 — 2026-11-28] 회원가입 성공 후 /places로 이동한다.
-      logExecution("NAVIGATE Signup.handleNext → /places");
-      router.push("/places");
+      logExecution("NAVIGATE Signup.handleNext → /places?mode=signup");
+      router.push("/places?mode=signup");
     } catch (error) {
       setMessage(error.message || "회원가입에 실패했습니다. 다시 시도해 주세요.");
       if (error.code === "DUPLICATE_EMAIL") {
@@ -156,26 +174,30 @@ export default function Signup() {
   }
   // [변경 후 — 2026-11-27] 공통 헤더·푸터와 전체 화면 너비를 사용하는 회원가입 양식.
   // 기존 검증 함수의 주석 상태와 회원가입 → Context 설정 → 기본 정보 이동 순서는 유지한다.
+  // [2026-12-01] 별도 보완 화면을 만들지 않고 기존 회원가입 양식을 그대로 사용한다.
+  // 기존 회원은 계정 정보를 읽기 전용으로 확인하고 회원 INSERT 없이 장소 입력으로 진행한다.
   return (
     <div className={styles.shell}>
       <Header />
       <main className={styles.page} lang="ko">
         <section className={styles.card} aria-labelledby="signup-title" aria-busy={busy}>
           <div className={styles.heading}>
-            <div><p className={styles.eyebrow}>나에게 맞는 옷차림의 시작</p><h1 id="signup-title">회원가입</h1><p>로그인에 사용할 계정 정보를 입력해 주세요.</p></div>
+            <div><p className={styles.eyebrow}>나에게 맞는 옷차림의 시작</p><h1 id="signup-title">회원가입</h1><p>{completePlaces ? "기존 계정 정보를 확인하고 다음을 눌러 집과 활동 장소를 등록해 주세요." : "로그인에 사용할 계정 정보를 입력해 주세요."}</p></div>
             <ol className={styles.steps} aria-label="회원가입 단계">
               {SIGNUP_STEPS.map(step => <li key={step.id} aria-current={step.id === "account" ? "step" : undefined}>{step.label}</li>)}
             </ol>
           </div>
           <form noValidate onSubmit={event => { event.preventDefault(); void handleNext(event); }}>
-            <fieldset className={styles.formBody} disabled={busy}>
+            <fieldset className={styles.formBody} disabled={busy || (completePlaces && (isRestoring || !user))}>
               <legend className={styles.srOnly}>계정 정보</legend>
               <div className={styles.sectionHeading}><h2>계정 정보</h2><p>이메일은 로그인 아이디로 사용됩니다.</p></div>
               <div className={styles.fields}>
-                <Input id="signup-email" label="이메일" name="email" type="email" autoComplete="username" placeholder="name@example.com" maxLength={SIGNUP_LIMITS.EMAIL} value={input.email} onChange={handleChange} onBlur={handleBlur} error={errors.email} hint={"최대 " + SIGNUP_LIMITS.EMAIL + "자"} />
-                <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={input.nickname} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
+                <Input id="signup-email" label="이메일" name="email" type="email" autoComplete="username" placeholder="name@example.com" maxLength={SIGNUP_LIMITS.EMAIL} value={completePlaces ? user?.email ?? "" : input.email} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.email} hint={completePlaces ? "현재 로그인한 계정을 그대로 사용합니다." : "최대 " + SIGNUP_LIMITS.EMAIL + "자"} />
+                <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={completePlaces ? user?.nickname ?? "" : input.nickname} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
+                {!completePlaces && <>
                 <Input id="signup-password" label="비밀번호" name="password" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.password} onChange={handleChange} onBlur={handleBlur} error={errors.password} hint={"영문자로 시작 · 영문·숫자 혼합 · 최대 " + SIGNUP_LIMITS.PASSWORD + "자"} />
                 <Input id="signup-confirm" label="비밀번호 확인" className={confirmTouched && input.confirmPassword !== input.password ? styles.confirmMismatch : undefined} name="confirmPassword" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.confirmPassword} onChange={handleChange} onBlur={handleBlur} error={errors.confirmPassword} hint="비밀번호를 한 번 더 입력해 주세요." />
+                </>}
               </div>
               <div className={styles.consent}>
                 <CheckItem checked={locationConsent} title="위치 정보 이용에 동의합니다. (필수)" description="동선에 맞는 날씨와 옷차림을 안내하는 데 사용합니다." onChange={checked => { setLocationConsent(checked); setErrors(previous => ({ ...previous, locationConsent: "" })); }} />
@@ -184,8 +206,9 @@ export default function Signup() {
             </fieldset>
             {message && <AlertBox title="회원가입 안내" message={message} />}
             <div className={styles.actions}>
-              <Button variant="secondary" disabled={busy} onClick={handleLogin}>취소</Button>
-              <Button type="submit" disabled={busy || !locationConsent}>{busy ? "등록 중…" : "다음"}</Button>
+              <Button variant="secondary" disabled={busy} onClick={completePlaces ? () => router.replace("/") : handleLogin}>{completePlaces ? "뒤로" : "취소"}</Button>
+              {completePlaces && <Button variant="text" disabled={busy} onClick={() => router.replace("/")}>닫기</Button>}
+              <Button type="submit" disabled={busy || !locationConsent || (completePlaces && (isRestoring || !user))}>{busy ? "등록 중…" : "다음"}</Button>
             </div>
           </form>
         </section>

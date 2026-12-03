@@ -82,7 +82,9 @@ export function AuthProvider({ children }) {
     logExecution("ENTER AuthContext.login");
     const result = await maiLookLoginRequest("/login", credentials);
     // [변경 후 — 2026-11-27] 로그인/회원가입 성공 결과를 동일한 상태 설정으로 처리한다.
-    return acceptAuthenticatedUser(result);
+    const loginUser = acceptAuthenticatedUser(result);
+    // HOME 여부는 서버의 인증된 회원 조회 결과이며 로그인 후 이동 판단에만 사용한다.
+    return { ...loginUser, hasHome: result.hasHome };
   }
 
   // [변경 전 — 2026-11-27] 아래 상태 설정은 login 함수에서만 실행했다.
@@ -105,6 +107,11 @@ export function AuthProvider({ children }) {
     return loginUser;
   }
 
+  function updateAccount(account) {
+    setUser((previous) => previous && previous.userId === account.userId
+      ? { ...previous, nickname: account.nickname } : previous);
+  }
+
   function logout() {
     logExecution("ENTER AuthContext.logout");
     sessionVersion.current += 1;
@@ -122,7 +129,7 @@ export function AuthProvider({ children }) {
   return (
     // [변경 전 — 2026-11-27] value에는 acceptAuthenticatedUser가 없었다.
     // [변경 후 — 2026-11-27] 가입 응답으로도 공통 회원 상태를 설정할 수 있다.
-    <AuthContext.Provider value={{ user, isLoggedIn: user !== null, isRestoring, authError, retryRestore, login, logout, acceptAuthenticatedUser }}>
+    <AuthContext.Provider value={{ user, isLoggedIn: user !== null, isRestoring, authError, retryRestore, login, logout, acceptAuthenticatedUser, updateAccount }}>
       {children}
     </AuthContext.Provider>
   );
