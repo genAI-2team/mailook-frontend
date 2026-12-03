@@ -1,27 +1,22 @@
 "use client";
 
+import { getClosetErrorMessage } from "./getClosetErrorMessage";
+
 import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { getClothes } from "@/api/clothesApi";
+import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
-import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, DEFAULT_STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
+import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
+import { getDisplayPhotoUrl, readLocalPhoto } from "@/utils/closetPhoto";
 import { cloToLevel } from "@/utils/warmth";
+import DeleteClothesDialog from "./DeleteClothesDialog";
+import { useClothesPhoto } from "./useClothesPhoto";
 
 const { OUTER, TOP, BOTTOM, SHOES, ACCESSORY, CARRY_ITEM } = CLOTHES_CATEGORY;
 const CATEGORIES = [OUTER, TOP, BOTTOM, SHOES, ACCESSORY, CARRY_ITEM];
 const PAGE_SIZE = 10;
-
-function readLocalPhoto(userId, photoKey) {
-  if (userId == null || !photoKey) return null;
-  try {
-    const value = localStorage.getItem(`mailook:closet-photo:${userId}:${photoKey}`);
-    return value?.startsWith("data:image/jpeg;base64,") ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 function getCategoryLabel(category) {
   const entry = CLOTHES_CATEGORIES[category];
@@ -29,8 +24,12 @@ function getCategoryLabel(category) {
 }
 
 // 사진, 이름, 보관 위치를 한 카드에 표시한다.
-function ClothesCard({ item, isMenuOpen, onMenuChange }) {
-  const isStored = item.storageStatus && item.storageStatus !== DEFAULT_STORAGE_STATUS;
+function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, onDelete }) {
+  const router = useRouter();
+  const isStored = item.storageStatus === STORAGE_STATUS.STORED;
+  const photoUrl = useClothesPhoto(item.imageUrl);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [storageError, setStorageError] = useState("");
   const showsWarmth = item.clo != null && item.category !== CARRY_ITEM;
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
@@ -57,19 +56,41 @@ function ClothesCard({ item, isMenuOpen, onMenuChange }) {
     };
   }, [isMenuOpen, onMenuChange]);
 
+  function openClothesDetail() {
+    onMenuChange(null);
+    router.push(`/closet/${item.clothesId}`);
+  }
+
+  async function toggleStorageStatus() {
+    if (savingStatus) return;
+    const storageStatus = isStored ? STORAGE_STATUS.AVAILABLE : STORAGE_STATUS.STORED;
+    setSavingStatus(true);
+    setStorageError("");
+    try {
+      const updated = await updateClothesStorage(item.clothesId, { storageStatus });
+      onStorageStatusChange(item.clothesId, updated.storageStatus);
+      onMenuChange((openId) => openId === item.clothesId ? null : openId);
+    } catch (error) {
+      setStorageError(getClosetErrorMessage(error, "보관 상태를 바꾸지 못했어요."));
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
   return (
     <li className="min-w-0">
       <article>
-        <Link
-          href={`/closet/${item.clothesId}`}
+        <Button
+          variant="text"
+          onClick={openClothesDetail}
           aria-label={`${item.name} 수정하기`}
-          className="relative grid aspect-[5/4] place-items-center overflow-hidden rounded-xl bg-photo text-xs text-sub focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="relative grid! aspect-[5/4] h-auto! w-full place-items-center overflow-hidden rounded-xl! bg-photo! p-0! text-xs! font-normal! text-sub!"
         >
-          {item.imageUrl ? (
+          {photoUrl ? (
             <Image
-              src={item.imageUrl}
+              src={photoUrl}
               alt={item.name}
-              unoptimized={Boolean(item.localPhoto)}
+              unoptimized={item.localPhoto || photoUrl.startsWith("blob:")}
               fill
               sizes="(min-width: 1024px) 225px, (min-width: 640px) 33vw, 50vw"
               className="object-cover"
@@ -78,7 +99,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange }) {
           {isStored && (
             <StatusBadge>{STORAGE_STATUS_LABELS[item.storageStatus]}</StatusBadge>
           )}
-        </Link>
+        </Button>
         <div className="mt-2 flex items-center justify-between gap-2">
           <h2 className="min-w-0 font-bold leading-5">{item.name}</h2>
           <div ref={menuRef} className="relative shrink-0">
@@ -102,18 +123,20 @@ function ClothesCard({ item, isMenuOpen, onMenuChange }) {
                 className="absolute top-full right-0 z-20 mt-1 w-44 max-w-[calc(100vw-2.5rem)] divide-y divide-line overflow-hidden rounded-lg border border-border bg-white shadow-lg"
               >
                 <Button
-                  href={`/closet/${item.clothesId}`}
                   variant="text"
                   size="sm"
                   className="w-full justify-start! rounded-none! px-3! text-ink! hover:bg-bg-1"
-                  onClick={() => onMenuChange(null)}
+                  onClick={openClothesDetail}
                 >
                   수정
                 </Button>
-                <Button disabled size="sm" className="w-full justify-start! rounded-none! px-3!">
-                  {isStored ? `${STORAGE_STATUS_LABELS[DEFAULT_STORAGE_STATUS]}으로 바꾸기` : `${STORAGE_STATUS_LABELS.STORED}으로 바꾸기`}
+                <Button variant="text" disabled={savingStatus} size="sm"
+                  className="w-full justify-start! rounded-none! px-3! text-ink! hover:bg-bg-1"
+                  onClick={toggleStorageStatus}>
+                  {savingStatus ? "변경 중…" : isStored ? "꺼내기" : `${STORAGE_STATUS_LABELS[STORAGE_STATUS.STORED]}으로 바꾸기`}
                 </Button>
-                <Button disabled variant="danger" size="sm" className="w-full justify-start! rounded-none! px-3!">
+                <Button disabled={savingStatus} variant="danger" size="sm"
+                  className="w-full justify-start! rounded-none! px-3!" onClick={() => onDelete(item)}>
                   삭제
                 </Button>
               </div>
@@ -132,41 +155,56 @@ function ClothesCard({ item, isMenuOpen, onMenuChange }) {
             {item.storageLocationName ?? "지정 없음"}
           </p>
         </div>
+        {storageError && <AlertBox message={storageError} />}
       </article>
     </li>
   );
 }
 
 // 로그인 상태를 확인한 뒤 옷 목록을 보여준다.
-export default function Page() {
+export default function ClosetPage() {
+  const router = useRouter();
   const { user, isRestoring, authError } = useAuth();
+  let content;
+
+  if (isRestoring) {
+    content = <Loading variant="text" message="로그인 확인 중…" />;
+  } else if (user) {
+    content = <ClosetList key={user.userId} userId={user.userId} />;
+  } else if (authError) {
+    content = <AlertBox message="로그인 상태를 확인하면 옷장을 볼 수 있어요." />;
+  } else {
+    content = (
+      <div className="flex flex-col items-center bg-bg-1 pb-12">
+        <EmptyState title="로그인하면 내 옷장을 볼 수 있어요" />
+        <Button onClick={() => router.push("/login")}>로그인</Button>
+      </div>
+    );
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-5 pt-8 pb-4 sm:px-10">
-      {isRestoring ? (
-        <Loading variant="text" message="로그인 확인 중…" />
-      ) : user ? (
-        <ClosetList key={user.userId} userId={user.userId} />
-      ) : authError ? (
-        <AlertBox message="로그인 상태를 확인하면 옷장을 볼 수 있어요." />
-      ) : (
-        <EmptyState title="로그인하면 내 옷장을 볼 수 있어요" actionLabel="로그인" actionHref="/login" />
-      )}
+      {content}
     </main>
   );
 }
 
 function ClosetList({ userId }) {
+  const router = useRouter();
   // null은 조회 중, clothes가 있으면 성공, error가 있으면 실패다.
   const [listResult, setListResult] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
   const [category, setCategory] = useState(null);
   const [page, setPage] = useState(1);
   const [openMenuClothesId, setOpenMenuClothesId] = useState(null);
+  const [deletingItem, setDeletingItem] = useState(null);
   const clothes = listResult?.clothes ?? [];
+  const hasLoaded = Boolean(listResult?.clothes);
+  const hasClothes = clothes.length > 0;
   const totalPages = Math.ceil(clothes.length / PAGE_SIZE);
   // 전체 목록에서 현재 페이지에 보여 줄 10장을 고른다.
-  const firstCardIndex = (page - 1) * PAGE_SIZE;
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const firstCardIndex = (currentPage - 1) * PAGE_SIZE;
   const visibleClothes = clothes.slice(firstCardIndex, firstCardIndex + PAGE_SIZE);
 
   // 카테고리가 바뀌거나 다시 시도 버튼을 누르면 목록을 새로 요청한다.
@@ -178,8 +216,8 @@ function ClosetList({ userId }) {
         if (controller.signal.aborted) return;
         setListResult({
           clothes: items.map((item) => {
-            const localPhoto = readLocalPhoto(userId, item.photoKey);
-            return { ...item, imageUrl: localPhoto || item.imageUrl, localPhoto: Boolean(localPhoto) };
+            const localPhoto = readLocalPhoto(userId, item.imageUrl);
+            return { ...item, imageUrl: localPhoto || getDisplayPhotoUrl(item.imageUrl), localPhoto: Boolean(localPhoto) };
           }),
         });
       } catch {
@@ -203,21 +241,32 @@ function ClosetList({ userId }) {
     setRetryCount((previous) => previous + 1);
   }
 
+  function changePage(nextPage) {
+    setOpenMenuClothesId(null);
+    setPage(nextPage);
+  }
+
+  function changeStorageStatus(clothesId, storageStatus) {
+    setListResult((previous) => previous?.clothes ? {
+      clothes: previous.clothes.map((item) => item.clothesId === clothesId ? { ...item, storageStatus } : item),
+    } : previous);
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">내 옷장</h1>
-          {listResult?.clothes && (
+          {hasLoaded && (
             <p className="mt-1 text-sm text-sub">
               등록한 옷 {clothes.length}벌
             </p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button href="/wear/history" variant="secondary">착용 기록</Button>
-          <Button href="/closet/storage" variant="secondary">보관 위치 관리</Button>
-          <Button href="/closet/new">＋ 옷 추가</Button>
+          <Button onClick={() => router.push("/wear/history")} variant="secondary">착용 기록</Button>
+          <Button onClick={() => router.push("/closet/storage")} variant="secondary">보관 위치 관리</Button>
+          <Button onClick={() => router.push("/closet/new")}>＋ 옷 추가</Button>
         </div>
       </div>
 
@@ -239,7 +288,7 @@ function ClosetList({ userId }) {
             onAction={retryLoadingClothes}
           />
         )}
-        {clothes.length > 0 && (
+        {hasClothes && (
           <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
             {visibleClothes.map((item) => (
               <ClothesCard
@@ -247,22 +296,35 @@ function ClosetList({ userId }) {
                 item={item}
                 isMenuOpen={openMenuClothesId === item.clothesId}
                 onMenuChange={setOpenMenuClothesId}
+                onStorageStatusChange={changeStorageStatus}
+                onDelete={(selected) => {
+                  setOpenMenuClothesId(null);
+                  setDeletingItem(selected);
+                }}
               />
             ))}
           </ul>
         )}
-        {listResult?.clothes && clothes.length === 0 && (
+        {hasLoaded && !hasClothes && (
           <EmptyState title={category ? "이 카테고리에 등록한 옷이 없어요" : "등록한 옷이 없어요"} />
         )}
       </div>
 
-      {clothes.length > 0 && (
+      {hasClothes && (
         <div className="mt-auto flex justify-center pt-14">
-          <Pagination page={page} totalPages={totalPages} onChange={(nextPage) => {
-            setOpenMenuClothesId(null);
-            setPage(nextPage);
-          }} />
+          <Pagination page={currentPage} totalPages={totalPages} onChange={changePage} />
         </div>
+      )}
+      {deletingItem && (
+        <DeleteClothesDialog
+          clothesId={deletingItem.clothesId}
+          name={deletingItem.name}
+          onCancel={() => setDeletingItem(null)}
+          onDeleted={() => {
+            setDeletingItem(null);
+            retryLoadingClothes();
+          }}
+        />
       )}
     </>
   );

@@ -29,14 +29,26 @@ export const MATERIAL_LABELS = {
   ETC: "기타",
 };
 
+export const STORAGE_STATUS = {
+  AVAILABLE: "AVAILABLE",
+  STORED: "STORED",
+};
+
 export const STORAGE_STATUS_LABELS = {
-  AVAILABLE: "바로 꺼낼 수 있음",
-  STORED: "보관 중",
+  [STORAGE_STATUS.AVAILABLE]: "바로 꺼낼 수 있음",
+  [STORAGE_STATUS.STORED]: "보관 중",
 };
 
 export const DEFAULT_CATEGORY = CLOTHES_CATEGORY.TOP;
 export const DEFAULT_MATERIAL = "WOOL";
-export const DEFAULT_STORAGE_STATUS = "AVAILABLE";
+export const DEFAULT_STORAGE_STATUS = STORAGE_STATUS.AVAILABLE;
+
+export const WEAR_FEEDBACK_LABELS = {
+  WARMER: "더 따뜻하게",
+  KEEP: "이대로 좋아요",
+  LIGHTER: "더 가볍게",
+  NONE: "피드백 없음",
+};
 // 기본 설정. 상수 값은 서버 ENUM 이름과 같다.
 export const WARMTH_STYLE = {
   INNER_LAYER: "INNER_LAYER",
@@ -64,3 +76,9 @@ export const SIGNUP_STEPS = [
   { id: "info", label: "2 기본 정보" },
   { id: "preference", label: "3 내 성향" },
 ];
+export const OccasionTag = {
+  OUTING: "외출복",
+  WORK: "출근용",
+  SPORTS: "운동복",
+  FORMAL: "격식 있는 자리",
+};
