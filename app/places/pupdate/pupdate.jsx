@@ -16,7 +16,7 @@ import PlaceTimeInput from "../PlaceTimeInput";
 
 const blank = () => ({ name: "", address: "", latitude: null, longitude: null, days: [],
   departTime: "", arriveTime: "", leaveTime: "", environment: "", indoorTemp: "" });
-const errorMessage = (error) => error.response?.data?.error?.message || error.response?.data?.message || error.message || "요청에 실패했습니다.";
+const errorMessage = (error) => error.response?.data?.message || error.message || "요청에 실패했습니다.";
 
 function PlaceIcon({ home = false }) {
   return <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
