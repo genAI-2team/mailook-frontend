@@ -72,3 +72,7 @@ export async function renameStorageLocation(id, name) {
 export async function deleteStorageLocation(id) {
   return await api.delete(`/api/storage-locations/${id}`, { baseURL: "" });
 }
+
+export async function copyClothes(clothesId, pieces) {
+  return await api.post(`/api/clothes/${clothesId}/copy`, { pieces }, { baseURL: "" });
+}

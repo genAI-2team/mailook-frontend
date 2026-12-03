@@ -21,19 +21,13 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => {
-    const body = response.data;
-    if (body && typeof body === "object" && "success" in body) {
-      if (!body.success) {
-        const error = new Error(body.error?.message || "요청에 실패했습니다.");
-        error.code = body.error?.code;
-        return Promise.reject(error);
-      }
-      return body.data;
-    }
-    return body;
-  },
+  (response) => response.data,
   (error) => {
+    const body = error.response?.data;
+    if (body && typeof body === "object") {
+      if (body.code) error.code = body.code;
+      if (body.message) error.message = body.message;
+    }
     if (typeof window !== "undefined" && error.response?.status === 401) {
       clearAuthToken();
       const pathname = window.location.pathname;
