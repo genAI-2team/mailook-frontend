@@ -1,13 +1,16 @@
 
 "use client";
 
+import { getClosetErrorMessage } from "../getClosetErrorMessage";
+import PhotoClassificationLoading from "../PhotoClassificationLoading";
+
 import {
   classifyClothes,
+  createClothes,
   createStorageLocation,
   getStorageLocations,
 } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import api from "@/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -48,51 +51,8 @@ const DEFAULT_STORAGE_LOCATIONS = [
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-const MAX_PHOTO_SIDE = 640;
 
-function storageKey(userId, photoKey) {
-  return `mailook:closet-photo:${userId}:${photoKey}`;
-}
-
-async function saveLocalPhoto(userId, file) {
-  const photoKey = crypto.randomUUID();
-  const bitmap = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    try {
-      localStorage.setItem(storageKey(userId, photoKey), canvas.toDataURL("image/jpeg", 0.75));
-    } catch {
-      throw new Error("브라우저에 사진을 저장할 수 없어요. 저장 공간을 확인해 주세요.");
-    }
-    return photoKey;
-  } finally {
-    bitmap.close();
-  }
-}
-
-async function registerClothesWithLocalPhoto(userId, clothesData, file) {
-  const photoKey = await saveLocalPhoto(userId, file);
-  const form = new FormData();
-  form.append("data", new Blob([JSON.stringify({ ...clothesData, photoKey })], { type: "application/json" }));
-  try {
-    return await api.post("/api/clothes", form, { baseURL: "" });
-  } catch (error) {
-    // 요청이 거절된 경우에만 지운다. 통신이 끊겼으면 서버에 등록됐을 수 있다.
-    if (error.response?.status >= 400 && error.response.status < 500) {
-      try { localStorage.removeItem(storageKey(userId, photoKey)); } catch { /* 저장소를 사용할 수 없는 상태다. */ }
-    }
-    throw error;
-  }
-}
-
-export default function Closet() {
+export default function ClothesRegistrationPage() {
   const router = useRouter();
   const { user, isRestoring } = useAuth();
   const { showToast } = useToast();
@@ -108,6 +68,7 @@ export default function Closet() {
   const [classifying, setClassifying] = useState(false);
   const [classification, setClassification] = useState(null);
   const [classificationError, setClassificationError] = useState("");
+  const [ambiguousPhoto, setAmbiguousPhoto] = useState(false);
 
   useEffect(() => () => classificationRequest.current?.abort(), []);
 
@@ -118,6 +79,8 @@ export default function Closet() {
   // 옷 정보
 
   const [name, setName] = useState("");
+  const nameInputRef = useRef(null);
+  const nameError = name.length > 50 ? "옷 이름은 50자 이내로 입력해 주세요." : "";
   const [category, setCategory] = useState(DEFAULT_CATEGORY);
   const [subType, setSubType] = useState(CLOTHES_CATEGORIES[DEFAULT_CATEGORY].types[0]);
   const [material, setMaterial] = useState(DEFAULT_MATERIAL);
@@ -156,7 +119,7 @@ export default function Closet() {
         if (!signal.aborted) setLocations(savedLocations);
       } catch (error) {
         if (!signal.aborted) {
-          setLocationLoadError(error.response?.data?.message || "보관 위치를 불러오지 못했습니다.");
+          setLocationLoadError(getClosetErrorMessage(error, "보관 위치를 불러오지 못했습니다."));
         }
       } finally {
         if (!signal.aborted) setLoadingLocations(false);
@@ -197,6 +160,7 @@ export default function Closet() {
     setClassifying(true);
     setClassification(null);
     setClassificationError("");
+    setAmbiguousPhoto(false);
 
     try {
       const result = await classifyClothes(file, request.signal);
@@ -216,8 +180,18 @@ export default function Closet() {
       setClassification(result);
     } catch (error) {
       if (!request.signal.aborted) {
-        setClassificationError(error.response?.data?.error?.message
-          || error.response?.data?.message || "AI 분류에 실패했습니다.");
+        const isAmbiguous = error.response?.status === 422;
+        setAmbiguousPhoto(isAmbiguous);
+        if (isAmbiguous) {
+          setName("");
+          setCategory(DEFAULT_CATEGORY);
+          setSubType(CLOTHES_CATEGORIES[DEFAULT_CATEGORY].types[0]);
+          setMaterial(DEFAULT_MATERIAL);
+          setWarmth(DEFAULT_WARMTH_LEVEL);
+          setBreathability(BREATHABILITY_OPTIONS[0].value);
+          setNeckCover(NECK_COVER_OPTIONS[0].value);
+        }
+        setClassificationError(getClosetErrorMessage(error, "AI 분류에 실패했습니다."));
       }
     } finally {
       if (classificationRequest.current === request) {
@@ -248,7 +222,7 @@ export default function Closet() {
       setNewLocation("");
       setLocationOpen(false);
     } catch (error) {
-      setLocationError(error.response?.data?.message || "보관 위치를 추가하지 못했습니다.");
+      setLocationError(getClosetErrorMessage(error, "보관 위치를 추가하지 못했습니다."));
     } finally {
       savingLocationRef.current = false;
       setSavingLocation(false);
@@ -261,6 +235,10 @@ export default function Closet() {
 
     if (savingRef.current || classificationRequest.current) return;
     setSaveError("");
+    if (nameError) {
+      nameInputRef.current?.focus();
+      return;
+    }
     if (user?.userId == null) {
       setSaveError("로그인한 뒤 옷을 등록해 주세요.");
       return;
@@ -272,7 +250,7 @@ export default function Closet() {
     }
 
     // 이름 필수 입력 확인
-    if (!name.trim()) {
+    if (!/\S/.test(name)) {
       setSaveError("옷 이름을 입력해 주세요.");
       return;
     }
@@ -289,7 +267,7 @@ export default function Closet() {
 
     // 백엔드 DTO에 전달할 JSON 데이터
     const clothesData = {
-      name: name.trim(),
+      name,
       category: category,
       subType: subType,
       material: material,
@@ -328,7 +306,7 @@ export default function Closet() {
       }
 
       const storageLocations = locationIds.map((id) => ({ storageLocationId: resolvedIds.get(id) }));
-      await registerClothesWithLocalPhoto(user.userId, {
+      await createClothes({
         ...clothesData,
         ...(multiple ? { pieces: storageLocations } : storageLocations[0]),
       }, imageFile);
@@ -340,8 +318,8 @@ export default function Closet() {
 
     } catch (error) {
 
-      setSaveError(error.response?.data?.message || (error.isAxiosError ? null : error.message)
-        || "옷을 등록하지 못했습니다.");
+      const fallback = (!error.isAxiosError && error.message) || "옷을 등록하지 못했습니다.";
+      setSaveError(getClosetErrorMessage(error, fallback));
 
     } finally {
 
@@ -364,12 +342,58 @@ export default function Closet() {
   const statusOptions = Object.entries(STORAGE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
   const subTypeOptions = [...CLOTHES_CATEGORIES[category].types, "기타"];
 
+  let classificationMessage = "사진을 올리면 AI가 옷 정보를 채워줘요.";
+  if (classifying) {
+    classificationMessage = "AI가 사진을 분류하고 있어요…";
+  } else if (classification) {
+    classificationMessage = "AI가 채운 값을 확인하고 필요하면 고쳐주세요.";
+  }
+
+  function changeCategory(nextCategory) {
+    setCategory(nextCategory);
+    setSubType(CLOTHES_CATEGORIES[nextCategory].types[0]);
+    setMaterial(DEFAULT_MATERIAL);
+  }
+
+  function changeSubType(nextSubType) {
+    setSubType(nextSubType);
+    setMaterial(DEFAULT_MATERIAL);
+  }
+
+  function changePieceCount(count) {
+    setPieces((previous) => {
+      if (count > previous.length + 1) return [...previous, null];
+      return previous.slice(0, count - 1);
+    });
+  }
+
+  function changePieceLocation(index, locationId) {
+    setPieces((previous) => previous.map((item, pieceIndex) =>
+      pieceIndex === index ? locationId : item
+    ));
+  }
+
+  function handleLocationKeyDown(event) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void handleAddLocation();
+    }
+  }
+
+  function changeNewLocationName(event) {
+    setNewLocation(event.target.value);
+    if (locationError) setLocationError("");
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-6 py-8 md:px-10">
-      <Button href="/closet" variant="text" className="w-fit">‹ 내 옷장</Button>
+    <main inert={classifying} aria-busy={classifying}
+      className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-6 py-8 md:px-10">
+      <PhotoClassificationLoading open={classifying} />
+      <Button onClick={() => router.push("/closet")} variant="text" className="w-fit">‹ 내 옷장</Button>
       <h1 className="text-[28px] font-bold text-ink">옷 등록</h1>
 
       <div className="grid gap-10 md:grid-cols-[38%_1fr]">
+        {/* 사진 선택 및 분류 안내 */}
         <section className="flex flex-col gap-3">
           <PhotoUpload
             title="옷 사진 올리기"
@@ -379,7 +403,9 @@ export default function Closet() {
           />
           {photoError && <AlertBox message={photoError} />}
           {classificationError && (
-            <AlertBox message={`${classificationError} 옷 정보를 직접 입력해 등록할 수 있어요.`} />
+            <AlertBox message={ambiguousPhoto
+              ? <span className="whitespace-pre-line">{classificationError}</span>
+              : `${classificationError} 옷 정보를 직접 입력해 등록할 수 있어요.`} />
           )}
           <p className="text-xs text-sub">쇼핑몰 상품 사진을 저장해서 올려도 돼요.</p>
         </section>
@@ -388,29 +414,22 @@ export default function Closet() {
           <div>
             <h2 className="text-lg font-bold">AI 분류 결과</h2>
             <p role="status" className="mt-1 text-sm text-sub">
-              {classifying ? "AI가 사진을 분류하고 있어요…"
-                : classification ? "AI가 채운 값을 확인하고 필요하면 고쳐주세요."
-                  : "사진을 올리면 AI가 옷 정보를 채워줘요."}
+              {classificationMessage}
             </p>
           </div>
           <Input
             label="이름"
+            ref={nameInputRef}
             value={name}
+            error={nameError}
             onChange={(event) => setName(event.target.value)}
             placeholder="예: 울 터틀넥 니트"
             hint="옷장과 추천에 이 이름으로 보여요."
             required
           />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Select label="분류" options={categoryOptions} value={category} onChange={(value) => {
-              setCategory(value);
-              setSubType(CLOTHES_CATEGORIES[value].types[0]);
-              setMaterial(DEFAULT_MATERIAL);
-            }} />
-            <Select label="종류" options={subTypeOptions} value={subType} onChange={(value) => {
-              setSubType(value);
-              setMaterial(DEFAULT_MATERIAL);
-            }} />
+            <Select label="분류" options={categoryOptions} value={category} onChange={changeCategory} />
+            <Select label="종류" options={subTypeOptions} value={subType} onChange={changeSubType} />
             <Select label="소재" options={materialOptions} value={material} onChange={setMaterial} />
           </div>
 
@@ -483,9 +502,7 @@ export default function Closet() {
                   <span className="text-sm text-sub">몇 벌인가요?</span>
                   <Stepper value={pieces.length + 1} min={2} unitLabel={`${pieces.length + 1}벌`}
                     decreaseLabel="한 벌 줄이기" increaseLabel="한 벌 추가"
-                    onChange={(count) => setPieces((previous) =>
-                      count > previous.length + 1 ? [...previous, null] : previous.slice(0, count - 1)
-                    )} />
+                    onChange={changePieceCount} />
                 </div>
                 {pieces.map((piece, index) => (
                   <div key={index} className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3">
@@ -496,9 +513,7 @@ export default function Closet() {
                       id={`piece-location-${index}`}
                       options={storageOptions}
                       value={piece ?? storageLocationId}
-                      onChange={(locationId) => setPieces((previous) =>
-                        previous.map((item, pieceIndex) => pieceIndex === index ? locationId : item)
-                      )}
+                      onChange={(locationId) => changePieceLocation(index, locationId)}
                     />
                   </div>
                 ))}
@@ -515,7 +530,7 @@ export default function Closet() {
           </p>
           {saveError && <AlertBox message={saveError} />}
           <div className="flex justify-end gap-3 border-t border-line pt-5">
-            <Button href="/closet" variant="secondary">취소</Button>
+            <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
             <Button onClick={handleSave} disabled={saving || loadingLocations || isRestoring}>
               {saving ? "저장 중…" : "옷장에 저장"}
             </Button>
@@ -530,23 +545,18 @@ export default function Closet() {
         footer={
           <>
             <Button variant="secondary" onClick={closeLocationModal} disabled={savingLocation}>취소</Button>
-            <Button type="submit" form="new-storage-location" disabled={savingLocation || !newLocation.trim()}>
+            <Button onClick={handleAddLocation} disabled={savingLocation || !newLocation.trim()}>
               {savingLocation ? "만드는 중…" : "만들기"}
             </Button>
           </>
         }
       >
-        <form id="new-storage-location" onSubmit={(event) => {
-          event.preventDefault();
-          void handleAddLocation();
-        }}>
+        <div>
           <Input
             label="위치 이름"
             value={newLocation}
-            onChange={(event) => {
-              setNewLocation(event.target.value);
-              if (locationError) setLocationError("");
-            }}
+            onChange={changeNewLocationName}
+            onKeyDown={handleLocationKeyDown}
             placeholder="예: 베란다 수납함"
             hint={
               <>
@@ -559,7 +569,7 @@ export default function Closet() {
             disabled={savingLocation}
             required
           />
-        </form>
+        </div>
       </Modal>
     </main>
   );
