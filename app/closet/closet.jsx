@@ -14,8 +14,8 @@ import { cloToLevel } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
 import { useClothesPhoto } from "./useClothesPhoto";
 
-const { OUTER, TOP, BOTTOM, SHOES, ACCESSORY, CARRY_ITEM } = CLOTHES_CATEGORY;
-const CATEGORIES = [OUTER, TOP, BOTTOM, SHOES, ACCESSORY, CARRY_ITEM];
+const { CARRY_ITEM } = CLOTHES_CATEGORY;
+const CATEGORIES = Object.keys(CLOTHES_CATEGORIES);
 const PAGE_SIZE = 10;
 
 function getCategoryLabel(category) {
@@ -199,22 +199,21 @@ function ClosetList({ userId }) {
   const [openMenuClothesId, setOpenMenuClothesId] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
   const clothes = listResult?.clothes ?? [];
-  const hasLoaded = Boolean(listResult?.clothes);
+  const total = listResult?.total ?? 0;
+  const hasLoaded = Array.isArray(listResult?.clothes);
   const hasClothes = clothes.length > 0;
-  const totalPages = Math.ceil(clothes.length / PAGE_SIZE);
-  // 전체 목록에서 현재 페이지에 보여 줄 10장을 고른다.
-  const currentPage = Math.min(page, Math.max(1, totalPages));
-  const firstCardIndex = (currentPage - 1) * PAGE_SIZE;
-  const visibleClothes = clothes.slice(firstCardIndex, firstCardIndex + PAGE_SIZE);
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   // 카테고리가 바뀌거나 다시 시도 버튼을 누르면 목록을 새로 요청한다.
   useEffect(() => {
     const controller = new AbortController();
     async function loadCloset() {
       try {
-        const items = await getClothes({ category, signal: controller.signal });
+        const response = await getClothes({ category, page, size: PAGE_SIZE, signal: controller.signal });
         if (controller.signal.aborted) return;
+        const items = Array.isArray(response?.items) ? response.items : [];
         setListResult({
+          total: response?.total ?? 0,
           clothes: items.map((item) => {
             const localPhoto = readLocalPhoto(userId, item.imageUrl);
             return { ...item, imageUrl: localPhoto || getDisplayPhotoUrl(item.imageUrl), localPhoto: Boolean(localPhoto) };
@@ -226,7 +225,7 @@ function ClosetList({ userId }) {
     }
     void loadCloset();
     return () => controller.abort();
-  }, [retryCount, category, userId]);
+  }, [retryCount, category, page, userId]);
 
   function selectCategory(nextCategory) {
     if (nextCategory === category) return;
@@ -242,12 +241,15 @@ function ClosetList({ userId }) {
   }
 
   function changePage(nextPage) {
+    if (nextPage === page) return;
     setOpenMenuClothesId(null);
+    setListResult(null);
     setPage(nextPage);
   }
 
   function changeStorageStatus(clothesId, storageStatus) {
     setListResult((previous) => previous?.clothes ? {
+      ...previous,
       clothes: previous.clothes.map((item) => item.clothesId === clothesId ? { ...item, storageStatus } : item),
     } : previous);
   }
@@ -259,7 +261,7 @@ function ClosetList({ userId }) {
           <h1 className="text-[28px] font-bold leading-tight">내 옷장</h1>
           {hasLoaded && (
             <p className="mt-1 text-sm text-sub">
-              등록한 옷 {clothes.length}벌
+              등록한 옷 {total}벌
             </p>
           )}
         </div>
@@ -290,7 +292,7 @@ function ClosetList({ userId }) {
         )}
         {hasClothes && (
           <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
-            {visibleClothes.map((item) => (
+            {clothes.map((item) => (
               <ClothesCard
                 key={item.clothesId}
                 item={item}
@@ -312,7 +314,7 @@ function ClosetList({ userId }) {
 
       {hasClothes && (
         <div className="mt-auto flex justify-center pt-14">
-          <Pagination page={currentPage} totalPages={totalPages} onChange={changePage} />
+          <Pagination page={page} totalPages={Math.max(totalPages, 1)} onChange={changePage} />
         </div>
       )}
       {deletingItem && (

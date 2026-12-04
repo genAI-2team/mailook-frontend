@@ -32,6 +32,11 @@ const NECK_OPTIONS = [
   { value: false, label: "드러남" },
   { value: true, label: "덮여짐" },
 ];
+const LAYERABLE_OPTIONS = [
+  { value: false, label: "단독으로 입음" },
+  { value: true, label: "겹쳐 입기 가능" },
+];
+const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
@@ -129,6 +134,7 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
     clo: detail.clo,
     breathability: detail.breathability ?? 1,
     neckCover: detail.neckCover ?? false,
+    layerable: detail.layerable ?? false,
     storageLocationId: String(detail.storageLocationId ?? ""),
     storageStatus: detail.storageStatus,
   });
@@ -154,14 +160,13 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
   const [savingLocation, setSavingLocation] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const isTop = form.category === CLOTHES_CATEGORY.TOP;
-  const isWearable = form.category !== CLOTHES_CATEGORY.CARRY_ITEM;
+  const isUpperBody = form.category === CLOTHES_CATEGORY.TOP || form.category === CLOTHES_CATEGORY.ONE_PIECE;
+  const isCarryItem = form.category === CLOTHES_CATEGORY.CARRY_ITEM;
+  const isWearable = !isCarryItem;
   const isSavedPhotoMissing = isLocalPhotoUrl(detail.imageUrl) && !localPhoto && !photoPreview;
   const savedPhotoUrl = useClothesPhoto(detail.imageUrl);
-  const categoryTypes = [...(CLOTHES_CATEGORIES[form.category]?.types ?? []), "기타"];
-  const typeOptions = form.subType && !categoryTypes.includes(form.subType)
-    ? [form.subType, ...categoryTypes]
-    : categoryTypes;
+  const listedSubTypes = CLOTHES_CATEGORIES[form.category]?.types ?? [];
+  const typeOptions = [...listedSubTypes, CUSTOM_SUB_TYPE];
   const locationOptions = [
     { value: "", label: "지정 없음" },
     ...locations.map(({ storageLocationId, name }) => ({ value: String(storageLocationId), label: name })),
@@ -201,7 +206,8 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
       material: form.material,
       clo: isWearable ? form.clo ?? levelToClo(form.warmth) : null,
       breathability: isWearable ? form.breathability : null,
-      neckCover: isTop && form.neckCover,
+      neckCover: isUpperBody && form.neckCover,
+      layerable: isUpperBody && form.layerable,
     };
     const changes = { tags: occasions };
     if (photoFile && classification && !detail.userEdited && manuallyEditedFields.current.size === 0) {
@@ -218,7 +224,7 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
     if (hasMultiplePieces) {
       changes.pieces = pieceLocations.map((locationId) => {
         const value = locationId ?? form.storageLocationId;
-        return { storageLocationId: value === "" ? null : Number(value) };
+        return { storageLocationId: value === "" || value == null ? null : Number(value) };
       });
     }
 
@@ -235,10 +241,21 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
   }
 
   function changeCategory(category) {
-    const subType = CLOTHES_CATEGORIES[category].types[0];
+    const types = CLOTHES_CATEGORIES[category].types;
+    const upper = category === CLOTHES_CATEGORY.TOP || category === CLOTHES_CATEGORY.ONE_PIECE;
     manuallyEditedFields.current.add("category");
     manuallyEditedFields.current.add("subType");
-    setForm((previous) => ({ ...previous, category, subType }));
+    setForm((previous) => ({
+      ...previous,
+      category,
+      subType: category === CLOTHES_CATEGORY.CARRY_ITEM ? "" : (types[0] ?? ""),
+      neckCover: upper ? previous.neckCover : false,
+      layerable: upper ? previous.layerable : false,
+    }));
+  }
+
+  function changeSubType(value) {
+    updateField("subType", value === CUSTOM_SUB_TYPE ? "" : value);
   }
 
   function changePieceCount(count) {
@@ -294,7 +311,8 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
         warmth: result.clo == null ? 5 : cloToLevel(result.clo),
         clo: result.clo,
         breathability: result.breathability ?? 1,
-        neckCover: result.neckCover ?? false,
+        neckCover: Boolean(result.neckCover),
+        layerable: Boolean(result.layerable),
       };
       const editedFields = manuallyEditedFields.current;
       const changes = Object.fromEntries(
@@ -390,11 +408,21 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
             onChange={(event) => updateField("name", event.target.value)} />
           <div className="grid gap-3 sm:grid-cols-3">
             <Select label="분류" options={CATEGORY_OPTIONS} value={form.category} onChange={changeCategory} />
-            <Select label="종류" options={typeOptions} value={form.subType}
-              onChange={(value) => updateField("subType", value)} />
+            {isCarryItem ? (
+              <Input label="종류" value={form.subType} placeholder="예: 우산, 핫팩"
+                onChange={(event) => updateField("subType", event.target.value)} />
+            ) : (
+              <Select label="종류" options={typeOptions}
+                value={listedSubTypes.includes(form.subType) ? form.subType : CUSTOM_SUB_TYPE}
+                onChange={changeSubType} />
+            )}
             <Select label="소재" options={MATERIAL_OPTIONS} value={form.material}
               onChange={(value) => updateField("material", value)} />
           </div>
+          {!isCarryItem && !listedSubTypes.includes(form.subType) && (
+            <Input label="종류 직접 입력" value={form.subType} placeholder="예: 한복, 판초"
+              onChange={(event) => updateField("subType", event.target.value)} />
+          )}
           {isWearable && (
             <WarmthPicker value={form.warmth}
               onChange={(warmth) => {
@@ -412,22 +440,22 @@ function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, 
                 <p className="mt-2 text-xs text-sub">덥고 습한 날 추천에 써요.</p>
               </div>
             )}
-            <div className="sm:col-start-2">
-              <p className="mb-2 text-[13px] font-medium">목 부분</p>
-              {isTop ? (
+            {isUpperBody && (
+              <div>
+                <p className="mb-2 text-[13px] font-medium">목 부분</p>
                 <Segmented label="목 부분" options={NECK_OPTIONS} value={form.neckCover}
                   onChange={(value) => updateField("neckCover", value)} />
-              ) : (
-                <p className="flex min-h-10 items-center rounded-[10px] bg-bg-2 px-3 text-sm text-sub">
-                  상의만 정해요
-                </p>
-              )}
-              <p className="mt-2 text-xs text-sub">
-                {isTop
-                  ? "바람 부는 날 추천에 써요."
-                  : "상의의 목이 드러나는지 덮이는지로 바람 부는 날 추천에 써요."}
-              </p>
-            </div>
+                <p className="mt-2 text-xs text-sub">상의와 원피스만 정해요. 바람 부는 날 추천에 써요.</p>
+              </div>
+            )}
+            {isUpperBody && (
+              <div>
+                <p className="mb-2 text-[13px] font-medium">겹쳐 입기</p>
+                <Segmented label="겹쳐 입기" options={LAYERABLE_OPTIONS} value={form.layerable}
+                  onChange={(value) => updateField("layerable", value)} />
+                <p className="mt-2 text-xs text-sub">조끼·끈 원피스처럼 안에 다른 상의를 받쳐 입을 수 있으면 &apos;겹쳐 입기 가능&apos;</p>
+              </div>
+            )}
           </div>
         </fieldset>
 

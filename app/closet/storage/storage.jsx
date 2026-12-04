@@ -147,7 +147,9 @@ function StorageLocations() {
             {locations.map((location) => (
               <li key={location.storageLocationId ?? "unassigned"} className="flex flex-wrap items-center justify-between gap-2 py-4">
                 <div>
-                  <h2 className="text-sm font-bold text-ink">{location.name}</h2>
+                  <h2 className="text-sm font-bold text-ink">
+                    {location.storageLocationId == null ? "지정 없음" : location.name}
+                  </h2>
                   <p className="mt-1 text-xs text-sub">
                     {location.clothesCount > 0 ? `옷 ${location.clothesCount}벌` : "비어 있음"}
                   </p>
@@ -191,7 +193,7 @@ function StorageLocations() {
       </Modal>
 
       {deleting && (
-        <ConfirmModal open title={`'${deleting.name}'을(를) 삭제할까요?`}
+        <ConfirmModal open title={`'${deleting.storageLocationId == null ? "지정 없음" : deleting.name}'을(를) 삭제할까요?`}
           message={
             <>
               <p>들어 있던 옷 {deleting.clothesCount}벌은 &apos;지정 없음&apos;으로 바뀌어요.</p>

@@ -1,9 +1,14 @@
 import api from "@/api/client";
 
-export async function getClothes({ category, storageStatus, signal } = {}) {
+export async function getClothes({ category, storageStatus, page, size, signal } = {}) {
   return await api.get("/api/clothes", {
     baseURL: "",
-    params: { category, storageStatus },
+    params: {
+      ...(category ? { category } : {}),
+      ...(storageStatus ? { storageStatus } : {}),
+      page,
+      size,
+    },
     signal,
   });
 }
@@ -23,18 +28,11 @@ export async function classifyClothes(image, signal) {
 }
 
 export async function updateClothes(clothesId, changes, image) {
-  const data = image ? clothesForm(changes, image) : changes;
-  return await api.put(`/api/clothes/${clothesId}`, data, { baseURL: "" });
+  return await api.put(`/api/clothes/${clothesId}`, clothesForm(changes, image), { baseURL: "" });
 }
 
 export async function updateClothesStorage(clothesId, changes) {
   return await api.patch(`/api/clothes/${clothesId}/storage`, changes, { baseURL: "" });
-}
-
-export async function reclassifyClothes(clothesId, image, signal) {
-  const form = new FormData();
-  if (image) form.append("image", image);
-  return await api.post(`/api/clothes/${clothesId}/reclassify`, form, { baseURL: "", signal });
 }
 
 export async function deleteClothes(clothesId) {
@@ -47,7 +45,7 @@ export async function createClothes(clothesData, image) {
 
 function clothesForm(clothesData, image) {
   const form = new FormData();
-  form.append("image", image);
+  if (image) form.append("image", image);
   form.append("data", new Blob([JSON.stringify(clothesData)], { type: "application/json" }));
   return form;
 }
