@@ -1,5 +1,7 @@
 "use client";
 
+import { WARMTH_EMPTY, warmthColor } from "@/utils/warmth";
+
 const LABELS = [
   "",
   "한여름용",
@@ -14,19 +16,11 @@ const LABELS = [
   "한겨울용",
 ];
 
-function fillColor(level) {
-  if (level <= 2) return "#3B82F6";
-  if (level <= 4) return "#14B8A6";
-  if (level <= 6) return "#F59E0B";
-  if (level <= 8) return "#F97316";
-  return "#DC2626";
-}
-
-// 옷 등록·수정에서 따뜻한 정도를 고르는 입력. 표시용 WarmthBar와 별개다.
-// value는 서버가 준 1~10을 그대로 받고, 누른 칸까지 그 단계의 한 색으로 채운다.
+// 옷 등록·수정에서 따뜻한 정도를 고르는 입력. 표시용 WarmthBar와 같은 색을 쓴다.
+// value는 서버가 준 1~10을 그대로 받고, 고른 단계까지를 그 단계의 한 색으로 채운다.
 export default function WarmthPicker({ value = 1, onChange, hint }) {
   const level = Math.max(1, Math.min(10, Number(value) || 1));
-  const color = fillColor(level);
+  const color = warmthColor(level);
 
   return (
     <div role="group" aria-label="따뜻한 정도" className="w-full">
@@ -40,7 +34,7 @@ export default function WarmthPicker({ value = 1, onChange, hint }) {
             <span
               key={name}
               className="h-3 rounded-md"
-              style={{ backgroundColor: index < level ? color : "#E3E5E8" }}
+              style={{ backgroundColor: index < level ? color : WARMTH_EMPTY }}
             />
           ))}
         </div>
