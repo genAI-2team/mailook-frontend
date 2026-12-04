@@ -56,6 +56,40 @@ const DEFAULT_STORAGE_LOCATIONS = [
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_CLASSIFICATION_PHOTO_SIDE = 768;
+const SMALL_CLASSIFICATION_PHOTO_BYTES = 160 * 1024;
+
+async function resizePhotoForClassification(file) {
+  // GIF는 애니메이션을 유지한다.
+  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const longestSide = Math.max(bitmap.width, bitmap.height);
+    if (longestSide <= MAX_CLASSIFICATION_PHOTO_SIDE && file.size <= SMALL_CLASSIFICATION_PHOTO_BYTES) {
+      return file;
+    }
+
+    const scale = Math.min(1, MAX_CLASSIFICATION_PHOTO_SIDE / longestSide);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return file;
+
+    // 투명한 PNG가 JPEG에서 검은색 배경으로 바뀌지 않도록 흰색을 채운다.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const resized = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    return resized && resized.size < file.size ? resized : file;
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close();
+  }
+}
 
 export default function ClothesRegistrationPage() {
   const [formVersion, setFormVersion] = useState(0);
@@ -193,7 +227,9 @@ function ClothesRegistrationForm() {
     setAmbiguousPhoto(false);
 
     try {
-      const result = await classifyClothes(file, request.signal);
+      const classificationPhoto = await resizePhotoForClassification(file);
+      if (request.signal.aborted) return;
+      const result = await classifyClothes(classificationPhoto, request.signal);
       if (request.signal.aborted) return;
       if (!result?.name || !result.subType || !Object.hasOwn(CLOTHES_CATEGORIES, result.category)
           || !Object.hasOwn(MATERIAL_LABELS, result.material)) {
