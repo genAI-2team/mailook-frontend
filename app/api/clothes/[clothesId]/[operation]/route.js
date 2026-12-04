@@ -1,11 +1,9 @@
-import { proxyBackend } from "../../../../lib/backend-proxy.mjs";
+import { proxyBackend } from "@/app/lib/backend-proxy.mjs";
 
 const methods = {
   photo: "GET",
   copy: "POST",
-  reclassify: "POST",
   storage: "PATCH",
-  tags: "PUT",
 };
 
 async function proxyOperation(request, { params }) {
@@ -18,7 +16,7 @@ async function proxyOperation(request, { params }) {
   }
   return proxyBackend(request, `/api/clothes/${clothesId}/${operation}`, {
     imageResponse: operation === "photo",
-    timeoutMs: operation === "reclassify" ? 60_000 : 15_000,
+    timeoutMs: 15_000,
   });
 }
 
