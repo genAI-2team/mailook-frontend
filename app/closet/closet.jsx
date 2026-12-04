@@ -9,7 +9,6 @@ import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
-import { getDisplayPhotoUrl, readLocalPhoto } from "@/utils/closetPhoto";
 import { cloToLevel } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
 import { useClothesPhoto } from "./useClothesPhoto";
@@ -90,7 +89,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
             <Image
               src={photoUrl}
               alt={item.name}
-              unoptimized={item.localPhoto || photoUrl.startsWith("blob:")}
+              unoptimized={photoUrl.startsWith("blob:")}
               fill
               sizes="(min-width: 1024px) 225px, (min-width: 640px) 33vw, 50vw"
               className="object-cover"
@@ -170,7 +169,7 @@ export default function ClosetPage() {
   if (isRestoring) {
     content = <Loading variant="text" message="로그인 확인 중…" />;
   } else if (user) {
-    content = <ClosetList key={user.userId} userId={user.userId} />;
+    content = <ClosetList key={user.userId} />;
   } else if (authError) {
     content = <AlertBox message="로그인 상태를 확인하면 옷장을 볼 수 있어요." />;
   } else {
@@ -189,7 +188,7 @@ export default function ClosetPage() {
   );
 }
 
-function ClosetList({ userId }) {
+function ClosetList() {
   const router = useRouter();
   // null은 조회 중, clothes가 있으면 성공, error가 있으면 실패다.
   const [listResult, setListResult] = useState(null);
@@ -211,13 +210,11 @@ function ClosetList({ userId }) {
       try {
         const response = await getClothes({ category, page, size: PAGE_SIZE, signal: controller.signal });
         if (controller.signal.aborted) return;
+        // 2026-12-04 변경 후: 페이지 응답의 items와 서버가 제공한 사진 주소를 사용한다.
         const items = Array.isArray(response?.items) ? response.items : [];
         setListResult({
           total: response?.total ?? 0,
-          clothes: items.map((item) => {
-            const localPhoto = readLocalPhoto(userId, item.imageUrl);
-            return { ...item, imageUrl: localPhoto || getDisplayPhotoUrl(item.imageUrl), localPhoto: Boolean(localPhoto) };
-          }),
+          clothes: items,
         });
       } catch {
         if (!controller.signal.aborted) setListResult({ error: true });
@@ -225,7 +222,7 @@ function ClosetList({ userId }) {
     }
     void loadCloset();
     return () => controller.abort();
-  }, [retryCount, category, page, userId]);
+  }, [retryCount, category, page]);
 
   function selectCategory(nextCategory) {
     if (nextCategory === category) return;
@@ -331,3 +328,27 @@ function ClosetList({ userId }) {
     </>
   );
 }
+
+// 2026-12-04 변경 전
+//
+// [-12 +11,0]
+// import { getDisplayPhotoUrl, readLocalPhoto } from "@/utils/closetPhoto";
+//
+// [-93 +92]
+//               unoptimized={item.localPhoto || photoUrl.startsWith("blob:")}
+//
+// [-173 +172]
+//     content = <ClosetList key={user.userId} userId={user.userId} />;
+//
+// [-192 +191]
+// function ClosetList({ userId }) {
+//
+// [-217,4 +217]
+//           clothes: items.map((item) => {
+//             const localPhoto = readLocalPhoto(userId, item.imageUrl);
+//             return { ...item, imageUrl: localPhoto || getDisplayPhotoUrl(item.imageUrl), localPhoto: Boolean(localPhoto) };
+//           }),
+//
+// [-228 +225]
+//   }, [retryCount, category, page, userId]);
+// 2026-12-04 변경 전 끝

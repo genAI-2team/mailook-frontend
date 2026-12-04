@@ -11,7 +11,7 @@ import {
   getStorageLocations,
 } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented,
@@ -58,6 +58,29 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 export default function ClothesRegistrationPage() {
+  const [formVersion, setFormVersion] = useState(0);
+
+  // 2026-12-04 변경 후: 등록 페이지에 다시 들어오면 모든 입력을 초기화한다.
+  useLayoutEffect(() => {
+    function resetForm() {
+      setFormVersion((version) => version + 1);
+    }
+
+    function handlePageShow(event) {
+      if (event.persisted) resetForm();
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      resetForm();
+    };
+  }, []);
+
+  return <ClothesRegistrationForm key={formVersion} />;
+}
+
+function ClothesRegistrationForm() {
   const router = useRouter();
   const { user, isRestoring } = useAuth();
   const { showToast } = useToast();
@@ -611,3 +634,9 @@ export default function ClothesRegistrationPage() {
     </main>
   );
 }
+
+// 2026-12-04 변경 전
+//
+// [-14 +14]
+// import { useCallback, useEffect, useRef, useState } from "react";
+// 2026-12-04 변경 전 끝
