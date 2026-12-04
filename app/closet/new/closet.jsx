@@ -39,6 +39,11 @@ const NECK_COVER_OPTIONS = [
   { value: false, label: "드러남" },
   { value: true, label: "덮여짐" },
 ];
+const LAYERABLE_OPTIONS = [
+  { value: false, label: "단독으로 입음" },
+  { value: true, label: "겹쳐 입기 가능" },
+];
+const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 
 const NO_STORAGE_LOCATION = { id: "", name: "지정 없음" };
 const DEFAULT_STORAGE_LOCATIONS = [
@@ -85,12 +90,14 @@ export default function ClothesRegistrationPage() {
   const [subType, setSubType] = useState(CLOTHES_CATEGORIES[DEFAULT_CATEGORY].types[0]);
   const [material, setMaterial] = useState(DEFAULT_MATERIAL);
   const isCarryItem = category === CLOTHES_CATEGORY.CARRY_ITEM;
+  const isUpperBody = category === CLOTHES_CATEGORY.TOP || category === CLOTHES_CATEGORY.ONE_PIECE;
 
   // 보온력, 통풍, 목 부분
 
   const [warmth, setWarmth] = useState(DEFAULT_WARMTH_LEVEL);
   const [breathability, setBreathability] = useState(BREATHABILITY_OPTIONS[0].value);
   const [neckCover, setNeckCover] = useState(NECK_COVER_OPTIONS[0].value);
+  const [layerable, setLayerable] = useState(false);
 
   // 보관 위치 및 상태
 
@@ -176,7 +183,8 @@ export default function ClothesRegistrationPage() {
       setMaterial(result.material);
       setWarmth(result.clo == null ? DEFAULT_WARMTH_LEVEL : cloToLevel(result.clo));
       setBreathability(result.breathability ?? BREATHABILITY_OPTIONS[0].value);
-      setNeckCover(result.neckCover);
+      setNeckCover(Boolean(result.neckCover));
+      setLayerable(Boolean(result.layerable));
       setClassification(result);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -190,6 +198,7 @@ export default function ClothesRegistrationPage() {
           setWarmth(DEFAULT_WARMTH_LEVEL);
           setBreathability(BREATHABILITY_OPTIONS[0].value);
           setNeckCover(NECK_COVER_OPTIONS[0].value);
+          setLayerable(false);
         }
         setClassificationError(getClosetErrorMessage(error, "AI 분류에 실패했습니다."));
       }
@@ -276,13 +285,13 @@ export default function ClothesRegistrationPage() {
 
       breathability: isCarryItem ? null : breathability,
 
-      neckCover:
-        category === CLOTHES_CATEGORY.TOP ? neckCover : false,
+      neckCover: isUpperBody ? neckCover : false,
+      layerable: isUpperBody ? layerable : false,
 
       storageStatus: storageStatus,
     };
     clothesData.userEdited = !classification || [
-      "name", "category", "subType", "material", "clo", "breathability", "neckCover",
+      "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable",
     ].some((field) => clothesData[field] !== classification[field]);
 
     savingRef.current = true;
@@ -340,7 +349,8 @@ export default function ClothesRegistrationPage() {
   const categoryOptions = Object.entries(CLOTHES_CATEGORIES).map(([value, { label }]) => ({ value, label }));
   const materialOptions = Object.entries(MATERIAL_LABELS).map(([value, label]) => ({ value, label }));
   const statusOptions = Object.entries(STORAGE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
-  const subTypeOptions = [...CLOTHES_CATEGORIES[category].types, "기타"];
+  const listedSubTypes = CLOTHES_CATEGORIES[category].types;
+  const subTypeOptions = [...listedSubTypes, CUSTOM_SUB_TYPE];
 
   let classificationMessage = "사진을 올리면 AI가 옷 정보를 채워줘요.";
   if (classifying) {
@@ -351,12 +361,17 @@ export default function ClothesRegistrationPage() {
 
   function changeCategory(nextCategory) {
     setCategory(nextCategory);
-    setSubType(CLOTHES_CATEGORIES[nextCategory].types[0]);
+    const types = CLOTHES_CATEGORIES[nextCategory].types;
+    setSubType(nextCategory === CLOTHES_CATEGORY.CARRY_ITEM ? "" : (types[0] ?? ""));
     setMaterial(DEFAULT_MATERIAL);
+    if (nextCategory !== CLOTHES_CATEGORY.TOP && nextCategory !== CLOTHES_CATEGORY.ONE_PIECE) {
+      setNeckCover(false);
+      setLayerable(false);
+    }
   }
 
   function changeSubType(nextSubType) {
-    setSubType(nextSubType);
+    setSubType(nextSubType === CUSTOM_SUB_TYPE ? "" : nextSubType);
     setMaterial(DEFAULT_MATERIAL);
   }
 
@@ -429,9 +444,17 @@ export default function ClothesRegistrationPage() {
           />
           <div className="grid gap-4 sm:grid-cols-3">
             <Select label="분류" options={categoryOptions} value={category} onChange={changeCategory} />
-            <Select label="종류" options={subTypeOptions} value={subType} onChange={changeSubType} />
+            {isCarryItem ? (
+              <Input label="종류" value={subType} onChange={(event) => setSubType(event.target.value)} placeholder="예: 우산, 핫팩" />
+            ) : (
+              <Select label="종류" options={subTypeOptions} value={listedSubTypes.includes(subType) ? subType : CUSTOM_SUB_TYPE} onChange={changeSubType} />
+            )}
             <Select label="소재" options={materialOptions} value={material} onChange={setMaterial} />
           </div>
+
+          {!isCarryItem && !listedSubTypes.includes(subType) && (
+            <Input label="종류 직접 입력" value={subType} onChange={(event) => setSubType(event.target.value)} placeholder="예: 한복, 판초" />
+          )}
 
           {!isCarryItem && (
             <>
@@ -449,7 +472,7 @@ export default function ClothesRegistrationPage() {
                     덥고 습한 날 추천에 써요.
                   </p>
                 </div>
-                {category === CLOTHES_CATEGORY.TOP && (
+                {isUpperBody && (
                   <div>
                     <p className="mb-2 text-[13px] font-medium">목 부분</p>
                     <Segmented
@@ -459,7 +482,21 @@ export default function ClothesRegistrationPage() {
                       onChange={setNeckCover}
                     />
                     <p className="mt-2 text-xs text-sub">
-                      상의만 정해요. 바람 부는 날 추천에 써요.
+                      상의와 원피스만 정해요. 바람 부는 날 추천에 써요.
+                    </p>
+                  </div>
+                )}
+                {isUpperBody && (
+                  <div>
+                    <p className="mb-2 text-[13px] font-medium">겹쳐 입기</p>
+                    <Segmented
+                      label="겹쳐 입기"
+                      options={LAYERABLE_OPTIONS}
+                      value={layerable}
+                      onChange={setLayerable}
+                    />
+                    <p className="mt-2 text-xs text-sub">
+                      조끼·끈 원피스처럼 안에 다른 상의를 받쳐 입을 수 있으면 &apos;겹쳐 입기 가능&apos;
                     </p>
                   </div>
                 )}
