@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Chip, ChoiceCard, Textarea } from "@/components/common";
 import { createFeedback, getWearRecords } from "@/api/feedback";
-import { getMoments } from "@/api/weather";
+import { getTodayWeather } from "@/api/weather";
 import { loadClothesThumbnail } from "@/app/closet/loadClothesThumbnail";
 import WeatherIcon, { toWeatherIconType } from "@/components/weather/WeatherIcon";
 import {
@@ -198,10 +198,16 @@ function knownTags(tags) {
   return tags.filter((tag) => allowed.has(tag));
 }
 
+// 주소의 wearRecordId가 바뀌면 key로 폼을 새로 만들어, 이전 기록의 옷·태그·입력이 남지 않게 한다.
+// (effect 안에서 상태를 비우는 대신 React가 권하는 방식)
 export default function Feedback() {
+  const queryWearRecordId = wearRecordIdFrom(useSearchParams());
+  return <FeedbackForm key={queryWearRecordId ?? "today"} queryWearRecordId={queryWearRecordId} />;
+}
+
+function FeedbackForm({ queryWearRecordId }) {
   const router = useRouter();
   // 오늘 착용 기록에서 입은 옷과 지금 태그를 채운다. 주소의 wearRecordId가 오늘 기록이면 그 기록을 쓴다.
-  const queryWearRecordId = wearRecordIdFrom(useSearchParams());
   const [wearRecordId, setWearRecordId] = useState(null);
   const [wornClothes, setWornClothes] = useState([]);
   const [selectedTags, setSelectedTags] = useState({});
@@ -222,7 +228,7 @@ export default function Feedback() {
   useEffect(() => {
     if (!wornDate) return undefined;
     const controller = new AbortController();
-    getMoments(wornDate, controller.signal)
+    getTodayWeather(wornDate, controller.signal)
       .then((list) => {
         setMoments(list);
         setMomentsState("ready");
@@ -240,11 +246,6 @@ export default function Feedback() {
   useEffect(() => {
     const controller = new AbortController();
     let ignore = false;
-    setTagsReady(false);
-    setIncludeTags(false);
-    setWornClothes([]);
-    setSelectedTags({});
-    setTagsNote("");
 
     async function loadWornClothes() {
       try {
