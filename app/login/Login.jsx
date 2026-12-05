@@ -171,8 +171,7 @@ export default function Login() {
       <section className={styles.loginPanel} aria-labelledby="login-title">
         <div className={styles.loginBox}>
           <h2 id="login-title">
-            <Image src="/logo.svg" alt="mAILOOK" width={507} height={87} className={styles.logo} />
-            <span>로그인</span>
+            <Image src="/logo.svg" alt="mAILOOK 로그인" width={507} height={87} className={styles.logo} />
           </h2>
           {isRestoring && <p role="status">로그인 상태를 확인하고 있습니다…</p>}
           {authError && <div role="alert" className={styles.error}>
