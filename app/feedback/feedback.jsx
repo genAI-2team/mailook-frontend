@@ -342,7 +342,7 @@ function FeedbackForm({ queryWearRecordId }) {
   }
 
   return (
-    <main data-screen-id="feedback" className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 py-8">
+    <main data-screen-id="feedback" className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
       <header className="flex flex-col gap-2">
         <Link href="/" className="inline-flex min-h-8 items-center gap-1 self-start text-sm text-sub">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

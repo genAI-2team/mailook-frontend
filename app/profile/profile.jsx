@@ -41,6 +41,7 @@ const SENSITIVITIES = [
   {
     key: "windSensitivity",
     lockKey: "windLocked",
+    icon: "wind",
     label: "바람 민감도",
     color: "#5B6B7F",
     desc: ["", "바람이 불어도 크게 신경 쓰지 않아요.", "강풍일 때만 목을 덮어요.", "바람이 세면 목을 덮고 보온을 한 단계 더해요."],
@@ -48,6 +49,7 @@ const SENSITIVITIES = [
   {
     key: "humidSensitivity",
     lockKey: "humidLocked",
+    icon: "humid",
     label: "습도 민감도",
     color: "#0B6FA4",
     desc: ["", "습해도 크게 신경 쓰지 않아요.", "많이 습한 날엔 통풍 잘 되는 옷을 골라요.", "습한 날엔 얇고 통풍 잘 되는 옷을 먼저 골라요."],
@@ -55,6 +57,7 @@ const SENSITIVITIES = [
   {
     key: "sunSensitivity",
     lockKey: "sunLocked",
+    icon: "sun",
     label: "햇빛 민감도",
     color: "#B7791F",
     desc: ["", "햇빛이 강해도 따로 보정하지 않아요.", "한낮 햇빛이 강하면 조금 가볍게 입어요.", "햇빛이 강한 날엔 한 단계 가볍게 입어요."],
@@ -185,6 +188,44 @@ function OffsetBar({ value }) {
   );
 }
 
+// 민감도 카드 제목 옆 아이콘. 프로토타입과 같은 선 아이콘(24×24).
+function SensitivityIcon({ kind }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+  };
+  if (kind === "wind") {
+    return (
+      <svg {...common}>
+        <path d="M3 8h11a3 3 0 1 0-3-3" />
+        <path d="M3 12h16a3 3 0 1 1-3 3" />
+        <path d="M3 16h7" />
+      </svg>
+    );
+  }
+  if (kind === "humid") {
+    // 물방울은 가로가 좁아서 좌우 빈 칸을 잘라 낸다. 세로 크기(18px)와 선 굵기 비율은 다른 아이콘과 같다.
+    return (
+      <svg {...common} width={11} viewBox="5 0 14 24">
+        <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
 function SensitivityBar({ level, color }) {
   return (
     <div aria-hidden="true" className="flex gap-0.75">
@@ -260,7 +301,7 @@ export default function Profile() {
 
   if (setting === undefined) {
     return (
-      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-10 py-8">
+      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-10 pt-8 pb-12">
         <p className="text-sm text-sub">불러오는 중…</p>
       </main>
     );
@@ -379,7 +420,7 @@ export default function Profile() {
   const openField = SETTING_FIELDS.find((field) => field.key === settingKey) || null;
 
   return (
-    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 py-8">
+    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-[28px] font-bold text-ink">내 성향</h1>
         <p className="m-0 text-sm text-sub">피드백이 쌓일수록 추천이 정확해져요.</p>
@@ -392,39 +433,20 @@ export default function Profile() {
       ) : null}
       {loadError ? <p role="alert" className="m-0 text-sm text-error">{loadError}</p> : null}
 
-      {noFeedback && !editing ? (
-        <section aria-label="AI 성향 준비 중" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-bg-1 p-7">
-          <div className="flex flex-[1_1_420px] flex-col gap-2">
-            <h2 className="m-0 text-lg font-bold text-ink">아직 내 성향을 만들 피드백이 없어요</h2>
-            <p className="m-0 text-sm leading-relaxed text-sub">
-              지금은 가입 때 고른 답({labelOf(SETTING_FIELDS[1], setting.coldSensitivity)}, {labelOf(SETTING_FIELDS[2], setting.heatSensitivity)})으로 추천하고 있어요.
-              입고 나간 날 저녁에 피드백을 남기면, 피드백이 3건 모이면 AI가 메모와 그날 상황까지 보고 내 성향을 정리해요.
-            </p>
-          </div>
-          <div className="flex flex-[0_1_240px] flex-col gap-2">
-            <span className="text-[13px] font-bold text-ink">피드백 {Math.min(feedbackCount, SUMMARY_MIN_FEEDBACKS)} / {SUMMARY_MIN_FEEDBACKS}건</span>
-            <div aria-hidden="true" className="flex gap-1">
-              {[0, 1, 2].map((index) => (
-                <span key={index} className={`block h-2 flex-1 rounded ${index < feedbackCount ? "bg-brand" : "bg-line"}`} />
-              ))}
-            </div>
-            <Button variant="secondary" size="sm" onClick={startEdit} disabled={summarizing || !preference}>
-              직접 고치기
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      {preference && (!noFeedback || editing) ? (
+      {preference ? (
         <section
           aria-label="AI가 파악한 내 성향"
           className={`flex flex-col gap-5 ${editing ? "rounded-2xl border-2 border-brand px-7 py-6" : "border-t border-line pt-6"}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-3">
-              <h2 className="m-0 text-lg font-bold text-ink">{editing ? "내 성향 직접 고치기" : "AI가 파악한 내 성향"}</h2>
+              <h2 className="m-0 text-lg font-bold text-ink">
+                {editing ? "내 성향 직접 고치기" : noFeedback ? "지금 내 성향" : "AI가 파악한 내 성향"}
+              </h2>
               <span className="text-[13px] text-sub">
-                피드백 {feedbackCount}건 기준{preference.summarizedAt ? ` · ${monthDay(preference.summarizedAt)} 갱신` : " · 아직 정리 전"}
+                {noFeedback
+                  ? "가입 때 고른 답 기준"
+                  : `피드백 ${feedbackCount}건 기준${preference.summarizedAt ? ` · ${monthDay(preference.summarizedAt)} 갱신` : " · 아직 정리 전"}`}
               </span>
             </div>
             {!editing ? (
@@ -473,7 +495,12 @@ export default function Profile() {
               const locked = Boolean(preference[item.lockKey]) || (editing && level !== preference[item.key]);
               return (
                 <div key={item.key} className="flex flex-col gap-2.5 rounded-xl bg-bg-2 p-4.5">
-                  <span className="text-[15px] font-bold" style={{ color: item.color }}>{item.label}</span>
+                  <span className="flex items-center gap-1.5 text-[15px] font-bold text-ink">
+                    <span className="flex" style={{ color: item.color }}>
+                      <SensitivityIcon kind={item.icon} />
+                    </span>
+                    {item.label}
+                  </span>
                   <span className="text-2xl font-bold text-ink">{SENSITIVITY_WORDS[level]}{locked ? " · 직접 수정" : ""}</span>
                   <SensitivityBar level={level} color={item.color} />
                   <span className="text-sm leading-normal text-ink-2">{item.desc[level]}</span>
@@ -527,31 +554,40 @@ export default function Profile() {
           </div>
 
           {!editing ? (
-            <div className="flex flex-col gap-2.5 rounded-xl bg-bg-1 px-5 py-4">
+            <div className="flex flex-col gap-3 border-t border-line-2 pt-4">
               <h3 className="m-0 text-[15px] font-bold text-ink">최근 바뀐 점</h3>
               {histories.length === 0 ? (
                 <p className="m-0 text-sm text-sub">아직 바뀐 점이 없어요.</p>
               ) : (
-                histories.map((history) => (
-                  <div key={history.preferenceHistoryId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[13px]">
-                    <span className="w-16 text-sub">{monthDay(history.createdAt)}</span>
-                    <span
-                      className={`rounded-md bg-bg-2 px-2 py-0.5 text-xs font-bold ${history.changedBy === "AI" ? "text-brand-dark" : "text-ink-2"}`}
-                    >
-                      {history.changedBy === "AI" ? "AI" : "직접"}
-                    </span>
-                    <span className="text-ink">
-                      {FIELD_LABELS[history.field] || history.field} {historyValue(history.field, history.beforeValue)} → {historyValue(history.field, history.afterValue)}
-                      {history.reason ? ` (${history.reason})` : ""}
-                    </span>
-                  </div>
-                ))
+                <ol className="m-0 flex list-none flex-col p-0">
+                  {histories.map((history, index) => {
+                    const byAi = history.changedBy === "AI";
+                    const last = index === histories.length - 1;
+                    return (
+                      <li key={history.preferenceHistoryId} className="relative flex gap-3">
+                        <div className="relative flex w-2.5 shrink-0 justify-center">
+                          <span className={`relative z-10 mt-1.5 size-2.5 rounded-full ${byAi ? "bg-brand" : "bg-sub-2"}`} />
+                          {last ? null : <span className="absolute top-4 bottom-0 w-px bg-line" />}
+                        </div>
+                        <div className={`flex flex-col gap-0.5 text-[13px] ${last ? "" : "pb-3.5"}`}>
+                          <span className="text-xs text-sub">
+                            {monthDay(history.createdAt)} · <span className={`font-bold ${byAi ? "text-brand-dark" : "text-ink-2"}`}>{byAi ? "AI" : "직접"}</span>
+                          </span>
+                          <span className="text-ink">
+                            {FIELD_LABELS[history.field] || history.field} {historyValue(history.field, history.beforeValue)} → {historyValue(history.field, history.afterValue)}
+                            {history.reason ? <span className="text-sub"> ({history.reason})</span> : null}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
               )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 pt-4">
               <p className="m-0 flex-[1_1_360px] text-[13px] leading-relaxed text-sub">
-                직접 고친 값은 &apos;직접 수정&apos;으로 표시돼요. AI는 이 값을 바로 덮어쓰지 않고, 반대되는 피드백이 충분히 쌓였을 때만 바꿔요.
+                직접 고친 값은 &apos;직접 수정&apos;으로 표시돼요. 그 뒤 새 피드백이 3건 모이고, 피드백이 그 값과 분명히 어긋날 때만 AI가 바꿔요.
               </p>
               {editMessage ? <p role="alert" className="m-0 w-full text-sm text-error">{editMessage}</p> : null}
               <div className="flex gap-2">
@@ -560,6 +596,30 @@ export default function Profile() {
               </div>
             </div>
           )}
+        </section>
+      ) : null}
+
+      {preference && feedbackCount < SUMMARY_MIN_FEEDBACKS && !editing ? (
+        <section aria-label="AI 성향 준비 중" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-bg-1 p-7">
+          <div className="flex flex-[1_1_420px] flex-col gap-2">
+            <h2 className="m-0 text-lg font-bold text-ink">
+              {noFeedback ? "아직 내 성향을 만들 피드백이 없어요" : `피드백이 ${feedbackCount}건 모였어요`}
+            </h2>
+            <p className="m-0 text-sm leading-relaxed text-sub">
+              {noFeedback
+                ? `지금은 가입 때 고른 답(${labelOf(SETTING_FIELDS[1], setting.coldSensitivity)}, ${labelOf(SETTING_FIELDS[2], setting.heatSensitivity)})으로 추천하고 있어요. `
+                : ""}
+              입고 나간 날 저녁에 피드백을 남기면, 피드백이 3건 모이면 AI가 메모와 그날 상황까지 보고 위의 내 성향을 정리해요.
+            </p>
+          </div>
+          <div className="flex flex-[0_1_240px] flex-col gap-2">
+            <span className="text-[13px] font-bold text-ink">피드백 {Math.min(feedbackCount, SUMMARY_MIN_FEEDBACKS)} / {SUMMARY_MIN_FEEDBACKS}건</span>
+            <div aria-hidden="true" className="flex gap-1">
+              {[0, 1, 2].map((index) => (
+                <span key={index} className={`block h-2 flex-1 rounded ${index < feedbackCount ? "bg-brand" : "bg-line"}`} />
+              ))}
+            </div>
+          </div>
         </section>
       ) : null}
 

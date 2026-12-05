@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-300 flex-1 px-10 py-8">
+        <main className="mx-auto flex w-full max-w-300 flex-1 px-10 pt-8 pb-12">
           <p className="text-sm text-sub">불러오는 중…</p>
         </main>
       }
