@@ -3,41 +3,66 @@
 import { getClosetErrorMessage } from "./getClosetErrorMessage";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { Suspense, use, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
-import { loadClothesThumbnail } from "./loadClothesThumbnail";
 
 const { CARRY_ITEM } = CLOTHES_CATEGORY;
 const CATEGORIES = Object.keys(CLOTHES_CATEGORIES);
 const PAGE_SIZE = 10;
+
+// 카테고리와 페이지는 주소(?category=&page=)에 둔다.
+// 메뉴의 '내 옷장'(/closet)으로 다시 들어오면 값이 없으니 전체 1쪽부터 보여 준다.
+function readListQuery(searchParams) {
+  const category = searchParams.get("category");
+  const page = Number.parseInt(searchParams.get("page") ?? "", 10);
+  return {
+    category: CATEGORIES.includes(category) ? category : null,
+    page: Number.isInteger(page) && page >= 1 ? page : 1,
+  };
+}
+
+function listHref(category, page) {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/closet?${query}` : "/closet";
+}
+
+const HANGER_ICON = (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 7.5a1.75 1.75 0 1 1 1.75-1.75c0 .9-.6 1.3-1.2 1.7-.35.25-.55.55-.55.95V9" />
+    <path d="M12 9 3.6 15.3a1 1 0 0 0 .6 1.8h15.6a1 1 0 0 0 .6-1.8L12 9Z" />
+  </svg>
+);
+
+const PLUS_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 
 function getCategoryLabel(category) {
   const entry = CLOTHES_CATEGORIES[category];
   return entry?.listLabel ?? entry?.label ?? category;
 }
 
-function ClothesThumbnail({ photo, name }) {
-  const photoUrl = use(photo);
-  const [visible, setVisible] = useState(false);
-
-  if (!photoUrl) return null;
-
+// 사진은 백엔드가 준 R2 공개 주소(imageUrl)를 그대로 쓴다. 사진이 없으면 빈 칸이다.
+function ClothesThumbnail({ imageUrl, name }) {
+  if (!imageUrl) return null;
   return (
     <Image
-      src={photoUrl}
+      src={imageUrl}
       alt={name}
-      unoptimized={photoUrl.startsWith("blob:")}
       fill
       sizes="(min-width: 1024px) 225px, (min-width: 640px) 33vw, 50vw"
-      onLoad={() => setVisible(true)}
-      onError={() => setVisible(false)}
-      className={visible ? "object-cover" : "invisible object-cover"}
+      className="object-cover"
     />
   );
 }
@@ -104,9 +129,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           aria-label={`${item.name} 수정하기`}
           className="relative grid! aspect-[5/4] h-auto! w-full place-items-center overflow-hidden rounded-xl! p-0!"
         >
-          <Suspense fallback={null}>
-            <ClothesThumbnail photo={item.thumbnail} name={item.name} />
-          </Suspense>
+          <ClothesThumbnail imageUrl={item.imageUrl} name={item.name} />
           {isStored && (
             <StatusBadge>{STORAGE_STATUS_LABELS[item.storageStatus]}</StatusBadge>
           )}
@@ -122,32 +145,36 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
               aria-expanded={isMenuOpen}
               aria-controls={isMenuOpen ? menuId : undefined}
               onClick={() => onMenuChange(isMenuOpen ? null : item.clothesId)}
-              className="w-8 px-0! text-sub!"
+              className="-my-2.5 size-9 rounded-lg! px-0! text-sub! hover:bg-bg-2"
             >
-              <span aria-hidden="true">···</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
             </Button>
             {isMenuOpen && (
               <div
                 id={menuId}
                 role="group"
                 aria-label={`${item.name} 관리`}
-                className="absolute top-full right-0 z-20 mt-1 w-44 max-w-[calc(100vw-2.5rem)] divide-y divide-line overflow-hidden rounded-lg border border-border bg-white shadow-lg"
+                className="absolute top-full right-0 z-20 mt-1 w-50 max-w-[calc(100vw-2.5rem)] divide-y divide-line-2 overflow-hidden rounded-[10px] border border-border bg-white shadow-[0_8px_24px_rgba(26,28,31,0.12)]"
               >
                 <Button
                   variant="text"
                   size="sm"
-                  className="w-full justify-start! rounded-none! px-3! text-ink! hover:bg-bg-1"
+                  className="h-10! w-full justify-start! rounded-none! px-3.5! text-sm! font-normal! text-ink! hover:bg-bg-1"
                   onClick={openClothesDetail}
                 >
                   수정
                 </Button>
                 <Button variant="text" disabled={savingStatus} size="sm"
-                  className="w-full justify-start! rounded-none! px-3! text-ink! hover:bg-bg-1"
+                  className="h-10! w-full justify-start! rounded-none! px-3.5! text-sm! font-normal! text-ink! hover:bg-bg-1"
                   onClick={toggleStorageStatus}>
                   {savingStatus ? "변경 중…" : isStored ? "꺼내기" : `${STORAGE_STATUS_LABELS[STORAGE_STATUS.STORED]}으로 바꾸기`}
                 </Button>
                 <Button disabled={savingStatus} variant="danger" size="sm"
-                  className="w-full justify-start! rounded-none! px-3!" onClick={() => onDelete(item)}>
+                  className="h-10! w-full justify-start! rounded-none! px-3.5! text-sm!" onClick={() => onDelete(item)}>
                   삭제
                 </Button>
               </div>
@@ -175,13 +202,15 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
 // 로그인 상태를 확인한 뒤 옷 목록을 보여준다.
 export default function ClosetPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { category, page } = readListQuery(searchParams);
   const { user, isRestoring, authError } = useAuth();
   let content;
 
   if (isRestoring) {
     content = <Loading variant="text" message="로그인 확인 중…" />;
   } else if (user) {
-    content = <ClosetList key={user.userId} />;
+    content = <ClosetList key={`${user.userId}:${category ?? "ALL"}:${page}`} category={category} page={page} />;
   } else if (authError) {
     content = <AlertBox message="로그인 상태를 확인하면 옷장을 볼 수 있어요." />;
   } else {
@@ -194,19 +223,17 @@ export default function ClosetPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-5 pt-8 pb-4 sm:px-10">
+    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-5 pt-8 pb-12 sm:px-10">
       {content}
     </main>
   );
 }
 
-function ClosetList() {
+function ClosetList({ category, page }) {
   const router = useRouter();
   // null은 조회 중, clothes가 있으면 성공, error가 있으면 실패다.
   const [listResult, setListResult] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [category, setCategory] = useState(null);
-  const [page, setPage] = useState(1);
   const [openMenuClothesId, setOpenMenuClothesId] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
   const clothes = listResult?.clothes ?? [];
@@ -218,8 +245,6 @@ function ClosetList() {
   // 카테고리가 바뀌거나 다시 시도 버튼을 누르면 목록을 새로 요청한다.
   useEffect(() => {
     const controller = new AbortController();
-    const { signal } = controller;
-    const objectUrls = new Set();
 
     async function loadCloset() {
       try {
@@ -227,13 +252,7 @@ function ClosetList() {
         if (controller.signal.aborted) return;
         // 2026-12-04 변경 후: 페이지 응답의 items와 서버가 제공한 사진 주소를 사용한다.
         const items = Array.isArray(response?.items) ? response.items : [];
-        setListResult({
-          total: response?.total ?? 0,
-          clothes: items.map((item) => ({
-            ...item,
-            thumbnail: loadClothesThumbnail(item.imageUrl, signal, objectUrls),
-          })),
-        });
+        setListResult({ total: response?.total ?? 0, clothes: items });
       } catch {
         if (!controller.signal.aborted) setListResult({ error: true });
       }
@@ -241,16 +260,13 @@ function ClosetList() {
     void loadCloset();
     return () => {
       controller.abort();
-      for (const objectUrl of objectUrls) URL.revokeObjectURL(objectUrl);
     };
   }, [retryCount, category, page]);
 
+  // 주소가 바뀌면 ClosetPage가 key로 목록을 새로 만든다. 그래서 여기서는 주소만 바꾼다.
   function selectCategory(nextCategory) {
     if (nextCategory === category) return;
-    setCategory(nextCategory);
-    setListResult(null);
-    setPage(1);
-    setOpenMenuClothesId(null);
+    router.push(listHref(nextCategory, 1), { scroll: false });
   }
 
   function retryLoadingClothes() {
@@ -260,9 +276,7 @@ function ClosetList() {
 
   function changePage(nextPage) {
     if (nextPage === page) return;
-    setOpenMenuClothesId(null);
-    setListResult(null);
-    setPage(nextPage);
+    router.push(listHref(category, nextPage));
   }
 
   function changeStorageStatus(clothesId, storageStatus) {
@@ -286,7 +300,7 @@ function ClosetList() {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => router.push("/wear/history")} variant="secondary">착용 기록</Button>
           <Button onClick={() => router.push("/closet/storage")} variant="secondary">보관 위치 관리</Button>
-          <Button onClick={() => router.push("/closet/new")}>＋ 옷 추가</Button>
+          <Button onClick={() => router.push("/closet/new")} className="gap-0.5 pr-4! pl-3!">{PLUS_ICON}옷 추가</Button>
         </div>
       </div>
 
@@ -309,7 +323,7 @@ function ClosetList() {
           />
         )}
         {hasClothes && (
-          <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
             {clothes.map((item) => (
               <ClothesCard
                 key={item.clothesId}
@@ -326,12 +340,20 @@ function ClosetList() {
           </ul>
         )}
         {hasLoaded && !hasClothes && (
-          <EmptyState title={category ? "이 카테고리에 등록한 옷이 없어요" : "등록한 옷이 없어요"} />
+          <EmptyState
+            icon={HANGER_ICON}
+            title={category ? `${getCategoryLabel(category)}에 등록한 옷이 없어요` : "아직 등록한 옷이 없어요"}
+            description={category
+              ? "다른 카테고리를 보거나 새 옷을 등록해 보세요."
+              : "사진 한 장을 올리면 AI가 종류와 따뜻한 정도를 채워 줘요."}
+            actionLabel="옷 추가"
+            actionHref="/closet/new"
+          />
         )}
       </div>
 
       {hasClothes && (
-        <div className="mt-auto flex justify-center pt-14">
+        <div className="mt-auto flex justify-center pt-10">
           <Pagination page={page} totalPages={Math.max(totalPages, 1)} onChange={changePage} />
         </div>
       )}

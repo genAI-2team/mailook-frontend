@@ -8,13 +8,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { classifyClothes, createStorageLocation, getClothesDetail, getStorageLocations, updateClothes } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import {
-  AlertBox, Button, Chip, EmptyState, Input, Loading, Modal, PhotoUpload,
-  Segmented, Select, Stepper, WarmthPicker,
+  AlertBox, BackLink, Button, Chip, EmptyState, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker,
 } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, DEFAULT_MATERIAL, MATERIAL_LABELS, OccasionTag, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel, levelToClo } from "@/utils/warmth";
 import DeleteClothesDialog from "../DeleteClothesDialog";
-import { loadClothesThumbnail } from "../loadClothesThumbnail";
 
 // 공통 상수를 선택지 배열로 바꾼다. value는 코드 값, label은 화면에 보이는 이름이다.
 // 카테고리는 세부 종류도 갖고 있으므로 표시 이름(label)만 꺼낸다.
@@ -64,10 +62,12 @@ export default function ClothesDetailPage() {
 
   return (
     <main inert={classifying} aria-busy={classifying}
-      className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-4 px-5 py-8 sm:px-10">
+      className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-5 pt-8 pb-12 sm:px-10">
       <PhotoClassificationLoading open={classifying} />
-      <Button onClick={() => router.push("/closet")} variant="text" size="sm" className="w-fit">‹ 내 옷장</Button>
-      <h1 className="text-[28px] font-bold">옷 정보 수정</h1>
+      <header className="flex flex-col gap-2">
+        <BackLink href="/closet">내 옷장</BackLink>
+        <h1 className="text-[28px] font-bold text-ink">옷 정보 수정</h1>
+      </header>
       {content}
     </main>
   );
@@ -79,8 +79,6 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    const { signal } = controller;
-    const objectUrls = new Set();
 
     async function loadDetail() {
       const [detail, locations] = await Promise.allSettled([
@@ -95,27 +93,18 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
         return;
       }
 
+      // 사진은 백엔드가 준 R2 공개 주소를 그대로 미리보기에 쓴다.
       setResult({
         detail: detail.value,
-        thumbnailUrl: null,
+        thumbnailUrl: detail.value.imageUrl ?? null,
         locations: locations.status === "fulfilled" ? locations.value : [],
         locationError: locations.status === "rejected" ? "보관 위치 목록을 불러오지 못했어요." : "",
       });
-
-      // 수정 폼부터 표시하고, 사진을 받으면 미리보기 주소만 갱신한다.
-      const thumbnailUrl = await loadClothesThumbnail(detail.value.imageUrl, signal, objectUrls);
-      if (!signal.aborted && thumbnailUrl) {
-        setResult((previous) => previous?.detail === detail.value
-          ? { ...previous, thumbnailUrl }
-          : previous);
-      }
     }
 
     void loadDetail();
     return () => {
       controller.abort();
-      // 상세 화면을 벗어나거나 다시 조회할 때 이전 사진의 Blob URL을 해제한다.
-      for (const objectUrl of objectUrls) URL.revokeObjectURL(objectUrl);
     };
   }, [clothesId, attempt]);
 
@@ -390,7 +379,7 @@ function ClothesEditForm({ detail, thumbnailUrl, initialLocations, locationError
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[38%_minmax(0,1fr)] md:gap-12">
+    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-16">
       <section aria-label="옷 사진" className="flex flex-col gap-3">
         {/* 새 사진은 즉시 미리 보여주고, 저장된 사진을 기다리는 동안에도 파일을 선택할 수 있게 한다. */}
         <PhotoUpload
@@ -408,14 +397,14 @@ function ClothesEditForm({ detail, thumbnailUrl, initialLocations, locationError
         {classificationError && <AlertBox message={classificationError} />}
       </section>
 
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-7">
         <fieldset aria-labelledby="clothes-info" aria-busy={classifying} disabled={classifying}
           className="flex min-w-0 flex-col gap-4">
-          <h2 id="clothes-info" className="font-bold">옷 정보</h2>
+          <h2 id="clothes-info" className="text-[17px] font-bold">옷 정보</h2>
           <Input label="이름" hint="옷장과 추천에 이 이름으로 보여요." value={form.name}
             ref={nameInputRef} error={nameError}
             onChange={(event) => updateField("name", event.target.value)} />
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Select label="분류" options={CATEGORY_OPTIONS} value={form.category} onChange={changeCategory} />
             {isCarryItem ? (
               <Input label="종류" value={form.subType} placeholder="예: 우산, 핫팩"
@@ -440,57 +429,60 @@ function ClothesEditForm({ detail, thumbnailUrl, initialLocations, locationError
               }}
               hint="따뜻한 정도를 직접 고칠 수 있어요." />
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {isWearable && (
               <div>
-                <p className="mb-2 text-[13px] font-medium">통풍</p>
+                <p className="mb-1.5 text-[13px] font-medium">통풍</p>
                 <Segmented label="통풍" options={BREATHABILITY_OPTIONS} value={form.breathability}
                   onChange={(value) => updateField("breathability", value)} />
-                <p className="mt-2 text-xs text-sub">덥고 습한 날 추천에 써요.</p>
+                <p className="mt-1.5 text-xs text-sub">덥고 습한 날 추천에 써요.</p>
               </div>
             )}
             {isUpperBody && (
               <div>
-                <p className="mb-2 text-[13px] font-medium">목 부분</p>
+                <p className="mb-1.5 text-[13px] font-medium">목 부분</p>
                 <Segmented label="목 부분" options={NECK_OPTIONS} value={form.neckCover}
                   onChange={(value) => updateField("neckCover", value)} />
-                <p className="mt-2 text-xs text-sub">상의와 원피스만 정해요. 바람 부는 날 추천에 써요.</p>
+                <p className="mt-1.5 text-xs text-sub">상의와 원피스만 정해요. 바람 부는 날 추천에 써요.</p>
               </div>
             )}
             {isUpperBody && (
               <div>
-                <p className="mb-2 text-[13px] font-medium">겹쳐 입기</p>
+                <p className="mb-1.5 text-[13px] font-medium">겹쳐 입기</p>
                 <Segmented label="겹쳐 입기" options={LAYERABLE_OPTIONS} value={form.layerable}
                   onChange={(value) => updateField("layerable", value)} />
-                <p className="mt-2 text-xs text-sub">조끼·끈 원피스처럼 안에 다른 상의를 받쳐 입을 수 있으면 &apos;겹쳐 입기 가능&apos;</p>
+                <p className="mt-1.5 text-xs text-sub">다른 옷과 겹쳐 입을 수 있는지 여부예요.</p>
               </div>
             )}
           </div>
         </fieldset>
 
-        <section aria-labelledby="clothes-occasion" className="border-t border-line pt-5">
-          <h2 id="clothes-occasion" className="font-bold">어울리는 상황 <span className="text-xs font-normal text-sub">여러 개 선택</span></h2>
-          <div role="group" aria-labelledby="clothes-occasion" className="mt-2 flex flex-wrap gap-2">
+        <section aria-labelledby="clothes-occasion" className="flex flex-col gap-2.5 border-t border-line-2 pt-6">
+          <div className="flex items-baseline gap-2">
+            <h2 id="clothes-occasion" className="text-[17px] font-bold">어울리는 상황</h2>
+            <span className="text-xs text-sub">선택 · 여러 개</span>
+          </div>
+          <div role="group" aria-labelledby="clothes-occasion" className="flex flex-wrap gap-2">
             {Object.entries(OccasionTag).map(([occasion, label]) => (
               <Chip key={occasion} selected={occasions.includes(occasion)} showCheck onClick={() => toggleOccasion(occasion)}>
                 {label}
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-xs text-sub">아무것도 고르지 않으면 일상복으로 봐요.</p>
+          <p className="text-xs text-sub">아무것도 고르지 않으면 &apos;일상&apos;으로 봐요. AI가 자동으로 붙이지 않고, 추천 때 참고만 해요.</p>
         </section>
 
-        <section aria-labelledby="clothes-storage" className="flex flex-col gap-3 border-t border-line pt-5">
-          <h2 id="clothes-storage" className="font-bold">보관</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <section aria-labelledby="clothes-storage" className="flex flex-col gap-4 border-t border-line-2 pt-6">
+          <h2 id="clothes-storage" className="text-[17px] font-bold">보관</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Select label="위치" options={locationOptions} value={form.storageLocationId}
                 onChange={(value) => updateField("storageLocationId", value)} />
-              <Button variant="text" size="sm" onClick={() => setLocationOpen(true)}>＋ 새 위치 만들기</Button>
+              <Button variant="text" size="sm" className="min-h-9 px-0! text-[13px]" onClick={() => setLocationOpen(true)}>+ 새 위치 만들기</Button>
               {locationError && <p role="alert" className="text-xs text-error">{locationError}</p>}
             </div>
             <div>
-              <p className="mb-2 text-[13px] font-medium">지금 상태</p>
+              <p className="mb-1.5 text-[13px] font-medium">지금 상태</p>
               <Segmented label="지금 상태" options={STATUS_OPTIONS} value={form.storageStatus}
                 onChange={(value) => updateField("storageStatus", value)} />
             </div>
@@ -533,9 +525,9 @@ function ClothesEditForm({ detail, thumbnailUrl, initialLocations, locationError
           </div>
         </section>
 
-        <div className="border-t border-line pt-4">
+        <div className="border-t border-line-2 pt-5">
           <div className="flex flex-wrap justify-between gap-3">
-            <Button variant="danger" disabled={saving || classifying}
+            <Button variant="danger" className="px-4!" disabled={saving || classifying}
               onClick={() => setDeleteOpen(true)}>이 옷 삭제</Button>
             <div className="flex gap-2">
               <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
