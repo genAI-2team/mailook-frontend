@@ -182,7 +182,7 @@ export default function Signup({ completePlaces = false }) {
       <main className={styles.page} lang="ko">
         <section className={styles.card} aria-labelledby="signup-title" aria-busy={busy}>
           <div className={styles.heading}>
-            <div><p className={styles.eyebrow}>나에게 맞는 옷차림의 시작</p><h1 id="signup-title">회원가입</h1><p>{completePlaces ? "기존 계정 정보를 확인하고 다음을 눌러 집과 활동 장소를 등록해 주세요." : "로그인에 사용할 계정 정보를 입력해 주세요."}</p></div>
+            <div className={styles.titleBlock}><h1 id="signup-title">회원가입</h1><p>{completePlaces ? "기존 계정 정보를 확인하고 다음을 눌러 집과 활동 장소를 등록해 주세요." : "로그인에 사용할 계정 정보를 입력해 주세요."}</p></div>
             <ol className={styles.steps} aria-label="회원가입 단계">
               {SIGNUP_STEPS.map(step => <li key={step.id} aria-current={step.id === "account" ? "step" : undefined}>{step.label}</li>)}
             </ol>
@@ -190,14 +190,13 @@ export default function Signup({ completePlaces = false }) {
           <form noValidate onSubmit={event => { event.preventDefault(); void handleNext(event); }}>
             <fieldset className={styles.formBody} disabled={busy || (completePlaces && (isRestoring || !user))}>
               <legend className={styles.srOnly}>계정 정보</legend>
-              <div className={styles.sectionHeading}><h2>계정 정보</h2><p>이메일은 로그인 아이디로 사용됩니다.</p></div>
               <div className={styles.fields}>
                 <Input id="signup-email" label="이메일" name="email" type="email" autoComplete="username" placeholder="name@example.com" maxLength={SIGNUP_LIMITS.EMAIL} value={completePlaces ? user?.email ?? "" : input.email} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.email} hint={completePlaces ? "현재 로그인한 계정을 그대로 사용합니다." : "최대 " + SIGNUP_LIMITS.EMAIL + "자"} />
-                <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={completePlaces ? user?.nickname ?? "" : input.nickname} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
                 {!completePlaces && <>
                 <Input id="signup-password" label="비밀번호" name="password" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.password} onChange={handleChange} onBlur={handleBlur} error={errors.password} hint={"영문자로 시작 · 영문·숫자 혼합 · 최대 " + SIGNUP_LIMITS.PASSWORD + "자"} />
                 <Input id="signup-confirm" label="비밀번호 확인" className={confirmTouched && input.confirmPassword !== input.password ? styles.confirmMismatch : undefined} name="confirmPassword" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.confirmPassword} onChange={handleChange} onBlur={handleBlur} error={errors.confirmPassword} hint="비밀번호를 한 번 더 입력해 주세요." />
                 </>}
+                <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={completePlaces ? user?.nickname ?? "" : input.nickname} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
               </div>
               <div className={styles.consent}>
                 <CheckItem checked={locationConsent} title="위치 정보 이용에 동의합니다. (필수)" description="동선에 맞는 날씨와 옷차림을 안내하는 데 사용합니다." onChange={checked => { setLocationConsent(checked); setErrors(previous => ({ ...previous, locationConsent: "" })); }} />
