@@ -41,8 +41,12 @@ export function takeSummaryNotice(userId, summarizedAt) {
 export function useSummarizingPoll(enabled, baseline, onDone, onStop) {
   const onDoneRef = useRef(onDone);
   const onStopRef = useRef(onStop);
-  onDoneRef.current = onDone;
-  onStopRef.current = onStop;
+
+  // 최신 콜백은 렌더가 끝난 뒤에 넣는다. 렌더 중에 ref를 바꾸면 react-hooks/refs 규칙에 걸린다.
+  useEffect(() => {
+    onDoneRef.current = onDone;
+    onStopRef.current = onStop;
+  });
 
   useEffect(() => {
     if (!enabled) return undefined;
