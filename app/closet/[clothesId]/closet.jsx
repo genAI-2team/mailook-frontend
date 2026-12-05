@@ -4,7 +4,7 @@ import { getClosetErrorMessage } from "../getClosetErrorMessage";
 import PhotoClassificationLoading from "../PhotoClassificationLoading";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import { classifyClothes, createStorageLocation, getClothesDetail, getStorageLocations, updateClothes } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import {
@@ -14,7 +14,7 @@ import {
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, DEFAULT_MATERIAL, MATERIAL_LABELS, OccasionTag, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel, levelToClo } from "@/utils/warmth";
 import DeleteClothesDialog from "../DeleteClothesDialog";
-import { useClothesPhoto } from "../useClothesPhoto";
+import { loadClothesThumbnail } from "../loadClothesThumbnail";
 
 // 공통 상수를 선택지 배열로 바꾼다. value는 코드 값, label은 화면에 보이는 이름이다.
 // 카테고리는 세부 종류도 갖고 있으므로 표시 이름(label)만 꺼낸다.
@@ -79,6 +79,8 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+    const objectUrls = new Set();
 
     async function loadDetail() {
       const [detail, locations] = await Promise.allSettled([
@@ -95,13 +97,17 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
 
       setResult({
         detail: detail.value,
+        thumbnail: loadClothesThumbnail(detail.value.imageUrl, signal, objectUrls),
         locations: locations.status === "fulfilled" ? locations.value : [],
         locationError: locations.status === "rejected" ? "보관 위치 목록을 불러오지 못했어요." : "",
       });
     }
 
     void loadDetail();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      for (const objectUrl of objectUrls) URL.revokeObjectURL(objectUrl);
+    };
   }, [clothesId, attempt]);
 
   function retryLoadingDetail() {
@@ -116,12 +122,17 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
     );
   }
 
-  return <ClothesEditForm detail={result.detail}
+  return <ClothesEditForm detail={result.detail} thumbnail={result.thumbnail}
     initialLocations={result.locations} locationError={result.locationError}
     classifying={classifying} setClassifying={setClassifying} />;
 }
 
-function ClothesEditForm({ detail, initialLocations, locationError, classifying, setClassifying }) {
+function SavedPhotoUpload({ thumbnail, ...uploadProps }) {
+  const previewUrl = use(thumbnail);
+  return <PhotoUpload {...uploadProps} previewUrl={previewUrl} />;
+}
+
+function ClothesEditForm({ detail, thumbnail, initialLocations, locationError, classifying, setClassifying }) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: detail.name ?? "",
@@ -161,8 +172,6 @@ function ClothesEditForm({ detail, initialLocations, locationError, classifying,
   const isUpperBody = form.category === CLOTHES_CATEGORY.TOP || form.category === CLOTHES_CATEGORY.ONE_PIECE;
   const isCarryItem = form.category === CLOTHES_CATEGORY.CARRY_ITEM;
   const isWearable = !isCarryItem;
-  // 2026-12-04 변경 후: 등록된 사진은 인증이 필요한 사진 API에서 불러온다.
-  const savedPhotoUrl = useClothesPhoto(detail.imageUrl);
   const listedSubTypes = CLOTHES_CATEGORIES[form.category]?.types ?? [];
   const typeOptions = [...listedSubTypes, CUSTOM_SUB_TYPE];
   const locationOptions = [
@@ -376,17 +385,24 @@ function ClothesEditForm({ detail, initialLocations, locationError, classifying,
     classificationMessage = "AI가 채운 값을 확인하고 필요하면 고쳐주세요.";
   }
 
+  const uploadProps = {
+    title: `${detail.name} 사진`,
+    description: "사진을 선택하거나 끌어다 놓으세요.",
+    height: "clamp(240px, 32vw, 420px)",
+    onSelect: selectPhoto,
+    changeLabel: "사진 바꾸기",
+  };
+
   return (
     <div className="grid gap-8 md:grid-cols-[38%_minmax(0,1fr)] md:gap-12">
       <section aria-label="옷 사진" className="flex flex-col gap-3">
-        <PhotoUpload
-          title={`${detail.name} 사진`}
-          description="사진을 선택하거나 끌어다 놓으세요."
-          height="clamp(240px, 32vw, 420px)"
-          previewUrl={photoPreview || savedPhotoUrl}
-          onSelect={selectPhoto}
-          changeLabel="사진 바꾸기"
-        />
+        {photoPreview ? (
+          <PhotoUpload {...uploadProps} previewUrl={photoPreview} />
+        ) : (
+          <Suspense fallback={<PhotoUpload {...uploadProps} />}>
+            <SavedPhotoUpload {...uploadProps} thumbnail={thumbnail} />
+          </Suspense>
+        )}
         <p role="status" className="text-xs text-sub">
           {classificationMessage}
         </p>

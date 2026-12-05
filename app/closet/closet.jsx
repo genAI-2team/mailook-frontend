@@ -4,14 +4,14 @@ import { getClosetErrorMessage } from "./getClosetErrorMessage";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
-import { useClothesPhoto } from "./useClothesPhoto";
+import { loadClothesThumbnail } from "./loadClothesThumbnail";
 
 const { CARRY_ITEM } = CLOTHES_CATEGORY;
 const CATEGORIES = Object.keys(CLOTHES_CATEGORIES);
@@ -22,11 +22,30 @@ function getCategoryLabel(category) {
   return entry?.listLabel ?? entry?.label ?? category;
 }
 
+function ClothesThumbnail({ photo, name }) {
+  const photoUrl = use(photo);
+  const [visible, setVisible] = useState(false);
+
+  if (!photoUrl) return null;
+
+  return (
+    <Image
+      src={photoUrl}
+      alt={name}
+      unoptimized={photoUrl.startsWith("blob:")}
+      fill
+      sizes="(min-width: 1024px) 225px, (min-width: 640px) 33vw, 50vw"
+      onLoad={() => setVisible(true)}
+      onError={() => setVisible(false)}
+      className={visible ? "object-cover" : "invisible object-cover"}
+    />
+  );
+}
+
 // 사진, 이름, 보관 위치를 한 카드에 표시한다.
 function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, onDelete }) {
   const router = useRouter();
   const isStored = item.storageStatus === STORAGE_STATUS.STORED;
-  const photoUrl = useClothesPhoto(item.imageUrl);
   const [savingStatus, setSavingStatus] = useState(false);
   const [storageError, setStorageError] = useState("");
   const showsWarmth = item.clo != null && item.category !== CARRY_ITEM;
@@ -83,18 +102,11 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           variant="text"
           onClick={openClothesDetail}
           aria-label={`${item.name} 수정하기`}
-          className="relative grid! aspect-[5/4] h-auto! w-full place-items-center overflow-hidden rounded-xl! bg-photo! p-0! text-xs! font-normal! text-sub!"
+          className="relative grid! aspect-[5/4] h-auto! w-full place-items-center overflow-hidden rounded-xl! p-0!"
         >
-          {photoUrl ? (
-            <Image
-              src={photoUrl}
-              alt={item.name}
-              unoptimized={photoUrl.startsWith("blob:")}
-              fill
-              sizes="(min-width: 1024px) 225px, (min-width: 640px) 33vw, 50vw"
-              className="object-cover"
-            />
-          ) : "사진"}
+          <Suspense fallback={null}>
+            <ClothesThumbnail photo={item.thumbnail} name={item.name} />
+          </Suspense>
           {isStored && (
             <StatusBadge>{STORAGE_STATUS_LABELS[item.storageStatus]}</StatusBadge>
           )}
@@ -206,6 +218,9 @@ function ClosetList() {
   // 카테고리가 바뀌거나 다시 시도 버튼을 누르면 목록을 새로 요청한다.
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+    const objectUrls = new Set();
+
     async function loadCloset() {
       try {
         const response = await getClothes({ category, page, size: PAGE_SIZE, signal: controller.signal });
@@ -214,14 +229,20 @@ function ClosetList() {
         const items = Array.isArray(response?.items) ? response.items : [];
         setListResult({
           total: response?.total ?? 0,
-          clothes: items,
+          clothes: items.map((item) => ({
+            ...item,
+            thumbnail: loadClothesThumbnail(item.imageUrl, signal, objectUrls),
+          })),
         });
       } catch {
         if (!controller.signal.aborted) setListResult({ error: true });
       }
     }
     void loadCloset();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      for (const objectUrl of objectUrls) URL.revokeObjectURL(objectUrl);
+    };
   }, [retryCount, category, page]);
 
   function selectCategory(nextCategory) {
