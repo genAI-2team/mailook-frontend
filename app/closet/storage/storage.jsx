@@ -11,7 +11,7 @@ import {
   renameStorageLocation,
 } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import { AlertBox, Button, ConfirmModal, EmptyState, Input, Loading, Modal } from "@/components/common";
+import { AlertBox, BackLink, Button, ConfirmModal, EmptyState, Input, Loading, Modal } from "@/components/common";
 
 const MAX_NAME_LENGTH = 30;
 
@@ -20,12 +20,13 @@ export default function StorageLocationsPage() {
   const { user, isRestoring, authError } = useAuth();
 
   return (
-    <main className="mx-auto flex w-full max-w-200 flex-1 flex-col gap-4 px-5 py-8 sm:px-10">
-      <Button variant="text" size="sm" className="w-fit" onClick={() => router.push("/closet")}>‹ 내 옷장</Button>
-      <div>
+    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-5 pt-8 pb-12 sm:px-10">
+      <div className="flex w-full max-w-180 flex-col gap-6">
+      <header className="flex flex-col gap-2">
+      <BackLink href="/closet">내 옷장</BackLink>
         <h1 className="text-[28px] font-bold text-ink">보관 위치 관리</h1>
-        <p className="mt-1 text-sm text-sub">추천할 때 옷을 어디서 꺼내면 되는지 함께 알려드려요.</p>
-      </div>
+        <p className="text-sm text-sub">추천할 때 옷을 어디서 꺼내면 되는지 함께 알려드려요.</p>
+      </header>
       {isRestoring && <Loading variant="text" message="로그인 확인 중…" />}
       {!isRestoring && authError && <AlertBox message="로그인 상태를 확인해 주세요." />}
       {!isRestoring && !authError && !user && (
@@ -35,6 +36,7 @@ export default function StorageLocationsPage() {
         </div>
       )}
       {!isRestoring && !authError && user && <StorageLocations key={user.userId} />}
+      </div>
     </main>
   );
 }
@@ -136,21 +138,21 @@ function StorageLocations() {
   }
 
   return (
-    <section aria-label="보관 위치 목록" className="border-t border-line">
+    <section aria-label="보관 위치 목록" className="flex flex-col gap-1 border-t border-line pt-6">
       {loadError && (
         <AlertBox message={loadError} actionLabel="다시 시도" onAction={() => setReload((previous) => previous + 1)} />
       )}
       {!locations && !loadError && <Loading variant="text" message="보관 위치를 불러오는 중…" />}
       {locations && (
         <>
-          <ul className="divide-y divide-line border-b border-line">
+          <ul className="divide-y divide-line-2 border-b border-line-2">
             {locations.map((location) => (
-              <li key={location.storageLocationId ?? "unassigned"} className="flex flex-wrap items-center justify-between gap-2 py-4">
+              <li key={location.storageLocationId ?? "unassigned"} className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-2">
                 <div>
-                  <h2 className="text-sm font-bold text-ink">
+                  <h2 className="text-[15px] font-medium text-ink">
                     {location.storageLocationId == null ? "지정 없음" : location.name}
                   </h2>
-                  <p className="mt-1 text-xs text-sub">
+                  <p className="mt-0.5 text-xs text-sub">
                     {location.clothesCount > 0 ? `옷 ${location.clothesCount}벌` : "비어 있음"}
                   </p>
                 </div>
@@ -158,15 +160,15 @@ function StorageLocations() {
                   <span className="text-xs text-sub">기본 항목</span>
                 ) : (
                   <div className="flex items-center gap-1">
-                    <Button variant="text" size="sm" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
-                    <Button variant="danger" size="sm" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
+                    <Button variant="text" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
+                    <Button variant="danger" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
                   </div>
                 )}
               </li>
             ))}
           </ul>
 
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
             <Input aria-label="새 보관 위치 이름" placeholder="새 위치 이름 (예: 베란다 수납함)"
               value={newName} maxLength={MAX_NAME_LENGTH} disabled={saving}
               onChange={(event) => setNewName(event.target.value)}

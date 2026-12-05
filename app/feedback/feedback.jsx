@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Chip, ChoiceCard, Textarea } from "@/components/common";
 import { createFeedback, getWearRecords } from "@/api/feedback";
 import { getTodayWeather } from "@/api/weather";
-import { loadClothesThumbnail } from "@/app/closet/loadClothesThumbnail";
+import { getClothesDetail } from "@/api/clothesApi";
 import WeatherIcon, { toWeatherIconType } from "@/components/weather/WeatherIcon";
 import {
   BODY_PART,
@@ -83,20 +83,18 @@ function weatherText(moment) {
   return parts.join(" · ");
 }
 
-// 입은 옷 한 벌. 옷장 목록과 같은 썸네일(loadClothesThumbnail)을 쓰고, 사진이 없으면 이름만 보인다.
+// 입은 옷 한 벌. 옷 상세의 imageUrl(R2 공개 주소)로 사진을 보이고, 없거나 삭제된 옷이면 이름만 보인다.
 function WornTile({ item }) {
   const [photoUrl, setPhotoUrl] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    const objectUrls = new Set();
-    loadClothesThumbnail(`/api/clothes/${item.clothesId}/photo`, controller.signal, objectUrls).then((url) => {
-      if (!controller.signal.aborted) setPhotoUrl(url);
-    });
-    return () => {
-      controller.abort();
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
+    getClothesDetail(item.clothesId, controller.signal)
+      .then((detail) => {
+        if (!controller.signal.aborted) setPhotoUrl(detail?.imageUrl ?? null);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, [item.clothesId]);
 
   const hasPhoto = Boolean(photoUrl);

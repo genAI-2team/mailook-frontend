@@ -3,12 +3,19 @@
 import { useRef } from "react";
 import Button from "../control/Button";
 
+const CAMERA_ICON = (
+  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+);
+
 // 사진을 올리거나 바꾸는 칸. 눌러서 고르거나, 파일을 끌어다 놓는다.
 // previewUrl이 있으면 점선 없이 사진 칸으로 두고, 12px 아래에 같은 폭의 바꾸기 버튼을 둔다.
 export default function PhotoUpload({
   title,
   description = "끌어다 놓거나 눌러서 골라주세요",
-  icon,
+  icon = CAMERA_ICON,
   height,
   previewUrl,
   onSelect,

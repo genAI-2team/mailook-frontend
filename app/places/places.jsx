@@ -315,7 +315,7 @@ export default function Places({ returnToHome = false }) {
           <div className={styles.heading}>
             {/* [변경 전 — 2026-11-27] 계정 표시 없이 안내 문구만 출력했다. */}
             {/* [변경 후 — 2026-11-27] 서버에서 가입 완료된 계정 정보를 표시한다. */}
-            <div><p className={styles.eyebrow}>나에게 맞는 옷차림의 시작</p><h1 id="places-title">기본 정보 입력</h1><p>집과 활동 장소, 가는 시간을 알려주세요.</p>
+            <div className={styles.titleBlock}><h1 id="places-title">회원가입</h1><p>집과 활동 장소, 가는 시간을 알려주세요.</p>
               <p role="status">{isRestoring ? "가입 계정 확인 중…" : user ? `가입 계정: ${user.email}${user.nickname ? ` · ${user.nickname}님` : ""}` : "회원가입 또는 로그인 후 기본 정보를 등록해 주세요."}</p>
             </div>
             <ol className={styles.steps} aria-label="회원가입 단계"><li>1 계정</li><li aria-current="step">2 기본 정보</li><li>3 내 성향</li></ol>
