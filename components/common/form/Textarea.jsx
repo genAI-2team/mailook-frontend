@@ -2,17 +2,18 @@
 
 import { useId } from "react";
 
-// 여러 줄 입력. 라벨 오른쪽에 최대 글자 수를 보여 주고, 오류 표시는 Input과 같다.
-export default function Textarea({ label, hint, error, maxLength, rows = 3, id, className, ...props }) {
+// 여러 줄 입력. 글자 수는 라벨 옆에 두고, 오류 표시는 Input과 같다.
+// heading이면 화면 섹션 제목과 같은 17px이다. 기본은 폼 라벨 13px.
+export default function Textarea({ label, hint, error, maxLength, rows = 3, id, className, heading = false, ...props }) {
   const generatedId = useId();
   const areaId = id ?? generatedId;
   const messageId = error ? `${areaId}-error` : hint ? `${areaId}-hint` : undefined;
 
   return (
     <div className="flex flex-col">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className={`mb-2 flex items-baseline gap-2 ${heading ? "" : "justify-between"}`}>
         {label ? (
-          <label htmlFor={areaId} className="text-[13px] font-medium text-ink">
+          <label htmlFor={areaId} className={heading ? "text-[17px] font-bold text-ink" : "text-[13px] font-medium text-ink"}>
             {label}
           </label>
         ) : (

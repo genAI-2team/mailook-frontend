@@ -4,20 +4,24 @@ import { useEffect } from "react";
 // [추가 — 2026-11-30] 화면 이동, 공통 인증 상태, 대기·오류 표시 컴포넌트를 사용한다.
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "./context/AuthContext";
-import { AlertBox, Loading } from "@/components/common";
+import { AlertBox, Loading, useToast } from "@/components/common";
+import { getPreference } from "@/api/preference";
+import { takeSummaryNotice } from "./lib/preferenceSummary";
 import { logExecution } from "./lib/logger";
 import Footer from "@/components/common/layout/Footer";
 import Header from "@/components/common/layout/Header";
 import { isSignupPath } from "@/components/common/layout/nav";
 
 // 로그인·회원가입은 헤더 없이 두고, 나머지 화면은 헤더와 푸터로 감싼다.
-// 닉네임은 로그인 담당의 GET /api/users/me로 붙인다. 성향 정리 토스트는 내 성향 API가 생긴 뒤에 붙인다.
+// 닉네임은 로그인 담당의 GET /api/users/me로 붙인다.
+// 성향 정리가 끝나면 다음 화면을 열 때 summarizedAt을 비교해 토스트를 띄운다.
 export default function AppShell({ children }) {
   const pathname = usePathname() || "/";
   // [추가 1] AuthProvider가 복원한 로그인 상태를 받아 모든 화면에서 공통으로 검사한다.
   // user: 로그인 회원 / isRestoring: 서버 인증 확인 중 / authError: 확인 중 통신 오류.
   // retryRestore: 오류 안내의 '다시 시도' 버튼에서 인증 확인을 다시 실행한다.
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, isRestoring, authError, retryRestore } = useAuth();
   // [추가 2] 로그인과 계정 생성만 공개한다. '/'를 포함한 나머지는 보호 화면이다.
   // /signup/preference는 계정 생성 후 발급된 JWT가 있어야 하므로 공개 목록에 넣지 않는다.
@@ -31,6 +35,25 @@ export default function AppShell({ children }) {
       router.replace("/login");
     }
   }, [isPublicScreen, isRestoring, authError, user, router]);
+  useEffect(() => {
+    if (isPublicScreen || !user?.userId) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const preference = await getPreference();
+        if (cancelled) return;
+        if (takeSummaryNotice(user.userId, preference?.summarizedAt)) {
+          showToast("성향 정리가 끝났어요", { href: "/profile", duration: 6000 });
+        }
+      } catch {
+        // 성향이 없거나 조회가 실패하면 안내를 띄우지 않는다.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPublicScreen, pathname, showToast, user?.userId]);
+
   useEffect(() => {
     logExecution(`ROUTE AppShell: 현재 화면 ${pathname}`);
     function logClick(event) {
