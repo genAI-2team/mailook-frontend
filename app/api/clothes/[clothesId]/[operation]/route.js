@@ -1,0 +1,23 @@
+import { proxyBackend } from "@/app/lib/backend-proxy.mjs";
+
+const methods = {
+  photo: "GET",
+  copy: "POST",
+  storage: "PATCH",
+};
+
+async function proxyOperation(request, { params }) {
+  const { clothesId, operation } = await params;
+  if (!/^[1-9]\d{0,18}$/.test(clothesId)) {
+    return Response.json({ message: "옷 번호를 확인해 주세요." }, { status: 400 });
+  }
+  if (!Object.hasOwn(methods, operation) || methods[operation] !== request.method) {
+    return new Response(null, { status: 404 });
+  }
+  return proxyBackend(request, `/api/clothes/${clothesId}/${operation}`, {
+    imageResponse: operation === "photo",
+    timeoutMs: 15_000,
+  });
+}
+
+export { proxyOperation as GET, proxyOperation as POST, proxyOperation as PATCH, proxyOperation as PUT };

@@ -1,6 +1,6 @@
 import s from "./WarmthBar.module.css";
+import { WARMTH_COLORS, warmthColor } from "@/utils/warmth";
 
-const COLORS = ["#3B82F6", "#14B8A6", "#F59E0B", "#F97316", "#DC2626"];
 const LABELS = [
   "",
   "한여름용",
@@ -17,12 +17,11 @@ const LABELS = [
 
 // 옷이 얼마나 따뜻한지 보여주는 5칸 막대. 날씨 표현이 아니다.
 // level 1~10은 서버 값을 그대로 받고, 글씨는 단계 순서대로 정해져 있다.
-// 채운 칸은 모두 같은 색이다. 색은 마지막으로 칠한 칸 번호로 정한다.
-export default function WarmthBar({ level = 1 }) {
-  const safe = Math.max(0, Math.min(10, Number(level) || 1));
+// 채운 칸은 모두 같은 색이다. 색은 현재 단계로 정한다.
+export default function WarmthBar({ level = 0 }) {
+  const safe = Math.max(0, Math.min(10, Number(level) || 0));
   const filled = safe / 2;
-  const colorIndex = Math.min(COLORS.length - 1, Math.max(0, Math.ceil(filled) - 1));
-  const color = COLORS[colorIndex];
+  const color = safe === 0 ? "transparent" : warmthColor(safe);
   const label = LABELS[safe] ?? "";
 
   return (
@@ -32,7 +31,7 @@ export default function WarmthBar({ level = 1 }) {
       aria-label={label ? `따뜻한 정도 ${label}` : "따뜻한 정도"}
     >
       <span className={s.segments} aria-hidden="true">
-        {COLORS.map((_, index) => {
+        {WARMTH_COLORS.map((_, index) => {
           const amount = Math.min(1, Math.max(0, filled - index));
           return (
             <span key={index} className={s.segment}>

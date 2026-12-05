@@ -26,6 +26,11 @@ body {
   font-family: var(--font-sans), "Malgun Gothic", sans-serif;
 }
 
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
+
 @media (max-width: 767px) {
   body:has([data-bottom-tab]) {
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));

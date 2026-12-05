@@ -29,6 +29,13 @@ import {
 } from "@/components/common";
 
 const SITUATIONS = ["출근", "등교", "약속", "운동"];
+const GROUPS = [
+  { id: "layout", title: "화면 틀" },
+  { id: "controls", title: "버튼·선택" },
+  { id: "forms", title: "입력" },
+  { id: "display", title: "표시" },
+  { id: "feedback", title: "안내" },
+];
 
 function PhotoIcon() {
   return (
@@ -42,7 +49,7 @@ function PhotoIcon() {
 
 function Group({ title, description, children }) {
   return (
-    <section className="mt-10 flex flex-col gap-2">
+    <section id={GROUPS.find((group) => group.title === title)?.id} className="mt-10 flex scroll-mt-6 flex-col gap-2">
       <h2 className="text-[15px] font-bold text-brand">{title}</h2>
       <p className="text-[13px] text-sub">{description}</p>
       <div className="flex flex-col gap-6">{children}</div>
@@ -81,10 +88,13 @@ export default function DemoPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-10 py-8">
+    <main className="mx-auto flex w-full max-w-[1168px] flex-1 flex-col gap-6 px-6 py-8">
       <div>
         <h1 className="text-[28px] font-bold text-ink">공통 컴포넌트 데모</h1>
-        <p className="mt-2 text-sm text-sub">확인이 끝나면 이 페이지는 삭제합니다.</p>
+        <p className="mt-2 text-sm text-sub">실제 공통 컴포넌트의 모양과 동작을 확인하는 페이지입니다. 선택·입력은 이 페이지에서만 유지되며 서버에 저장하지 않습니다.</p>
+        <nav aria-label="컴포넌트 구역 바로가기" className="mt-4 flex flex-wrap gap-2">
+          {GROUPS.map((group) => <Button key={group.id} href={`#${group.id}`} variant="secondary" size="sm">{group.title}</Button>)}
+        </nav>
       </div>
 
       <Group title="화면 틀" description="헤더, 하단 탭, 푸터. 이 페이지 위아래에 붙어 있습니다. 로그인 화면에는 없습니다.">
@@ -119,7 +129,11 @@ export default function DemoPage() {
       </Section>
 
       <Section title="Toggle">
-        <Toggle checked={bodyOn} onChange={setBodyOn} label="오늘은 몸이 안 좋아요" />
+        <div className="grid max-w-md gap-4">
+          <Toggle checked={bodyOn} onChange={setBodyOn} label="오늘은 몸이 안 좋아요" description="라벨 또는 스위치를 눌러 켜고 끌 수 있어요." />
+          <Toggle checked={false} disabled label="비활성 · 꺼짐" />
+          <Toggle checked disabled label="비활성 · 켜짐" />
+        </div>
       </Section>
 
       <Section title="CheckItem">
@@ -216,6 +230,7 @@ export default function DemoPage() {
       <Section title="Input / Select / WarningLine">
         <div className="grid max-w-md gap-4">
           <Input label="이메일" hint="로그인에 사용해요." placeholder="mail@example.com" />
+          <Input label="비밀번호" type="password" hint="눈 아이콘으로 보기와 숨기기를 확인하세요." />
           <Input label="이메일" defaultValue="mail@example.com" error="이미 가입된 이메일이에요." />
           <WarningLine>같은 시간에 다른 장소가 있어요.</WarningLine>
           <Select
@@ -266,9 +281,12 @@ export default function DemoPage() {
       <Group title="표시" description="읽기만 합니다. WarmthBar는 옷이 얼마나 따뜻한지 보여 주고, 값을 고치지는 않습니다.">
       <Section title="WarmthBar">
         <div className="flex flex-col items-start gap-3">
-          <WarmthBar level={1} />
-          <WarmthBar level={5} />
-          <WarmthBar level={10} />
+          {Array.from({ length: 10 }, (_, index) => (
+            <div key={index} className="flex items-center gap-4">
+              <span className="w-12 text-xs text-sub">{index + 1}단계</span>
+              <WarmthBar level={index + 1} />
+            </div>
+          ))}
         </div>
       </Section>
 
