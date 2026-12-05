@@ -12,6 +12,12 @@ const r2PublicHost = hostOf(process.env.R2_PUBLIC_URL);
 const nextConfig = {
   /* config options here */
   cacheComponents: true,
+  // 로그인 확인이 끝날 때까지 AppShell이 화면(children)을 그리지 않아서,
+  // 개발 서버가 매 요청 "Could not validate that a segment ... instant navigation" 오류를 낸다.
+  // 이 앱은 브라우저에서 로그인을 확인하는 구조라, instant를 직접 내보낸 화면만 검사한다.
+  experimental: {
+    instantInsights: { validationLevel: "manual-warning" },
+  },
   partialPrefetching: true,
   reactCompiler: true,
   turbopack: {
