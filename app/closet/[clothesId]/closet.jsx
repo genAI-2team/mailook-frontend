@@ -14,7 +14,7 @@ import {
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, DEFAULT_MATERIAL, MATERIAL_LABELS, OccasionTag, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel, levelToClo } from "@/utils/warmth";
 import DeleteClothesDialog from "../DeleteClothesDialog";
-import { useClothesPhoto } from "../useClothesPhoto";
+import { loadClothesThumbnail } from "../loadClothesThumbnail";
 
 // 공통 상수를 선택지 배열로 바꾼다. value는 코드 값, label은 화면에 보이는 이름이다.
 // 카테고리는 세부 종류도 갖고 있으므로 표시 이름(label)만 꺼낸다.
@@ -79,6 +79,8 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+    const objectUrls = new Set();
 
     async function loadDetail() {
       const [detail, locations] = await Promise.allSettled([
@@ -95,13 +97,26 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
 
       setResult({
         detail: detail.value,
+        thumbnailUrl: null,
         locations: locations.status === "fulfilled" ? locations.value : [],
         locationError: locations.status === "rejected" ? "보관 위치 목록을 불러오지 못했어요." : "",
       });
+
+      // 수정 폼부터 표시하고, 사진을 받으면 미리보기 주소만 갱신한다.
+      const thumbnailUrl = await loadClothesThumbnail(detail.value.imageUrl, signal, objectUrls);
+      if (!signal.aborted && thumbnailUrl) {
+        setResult((previous) => previous?.detail === detail.value
+          ? { ...previous, thumbnailUrl }
+          : previous);
+      }
     }
 
     void loadDetail();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // 상세 화면을 벗어나거나 다시 조회할 때 이전 사진의 Blob URL을 해제한다.
+      for (const objectUrl of objectUrls) URL.revokeObjectURL(objectUrl);
+    };
   }, [clothesId, attempt]);
 
   function retryLoadingDetail() {
@@ -116,12 +131,12 @@ function ClothesDetail({ clothesId, classifying, setClassifying }) {
     );
   }
 
-  return <ClothesEditForm detail={result.detail}
+  return <ClothesEditForm detail={result.detail} thumbnailUrl={result.thumbnailUrl}
     initialLocations={result.locations} locationError={result.locationError}
     classifying={classifying} setClassifying={setClassifying} />;
 }
 
-function ClothesEditForm({ detail, initialLocations, locationError, classifying, setClassifying }) {
+function ClothesEditForm({ detail, thumbnailUrl, initialLocations, locationError, classifying, setClassifying }) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: detail.name ?? "",
@@ -161,8 +176,6 @@ function ClothesEditForm({ detail, initialLocations, locationError, classifying,
   const isUpperBody = form.category === CLOTHES_CATEGORY.TOP || form.category === CLOTHES_CATEGORY.ONE_PIECE;
   const isCarryItem = form.category === CLOTHES_CATEGORY.CARRY_ITEM;
   const isWearable = !isCarryItem;
-  // 2026-12-04 변경 후: 등록된 사진은 인증이 필요한 사진 API에서 불러온다.
-  const savedPhotoUrl = useClothesPhoto(detail.imageUrl);
   const listedSubTypes = CLOTHES_CATEGORIES[form.category]?.types ?? [];
   const typeOptions = [...listedSubTypes, CUSTOM_SUB_TYPE];
   const locationOptions = [
@@ -379,11 +392,12 @@ function ClothesEditForm({ detail, initialLocations, locationError, classifying,
   return (
     <div className="grid gap-8 md:grid-cols-[38%_minmax(0,1fr)] md:gap-12">
       <section aria-label="옷 사진" className="flex flex-col gap-3">
+        {/* 새 사진은 즉시 미리 보여주고, 저장된 사진을 기다리는 동안에도 파일을 선택할 수 있게 한다. */}
         <PhotoUpload
           title={`${detail.name} 사진`}
           description="사진을 선택하거나 끌어다 놓으세요."
           height="clamp(240px, 32vw, 420px)"
-          previewUrl={photoPreview || savedPhotoUrl}
+          previewUrl={photoPreview || thumbnailUrl}
           onSelect={selectPhoto}
           changeLabel="사진 바꾸기"
         />
@@ -565,37 +579,3 @@ function ClothesEditForm({ detail, initialLocations, locationError, classifying,
   );
 }
 
-// 2026-12-04 변경 전
-//
-// [-16 +15,0]
-// import { getDisplayPhotoUrl, isLocalPhotoUrl, readLocalPhoto } from "@/utils/closetPhoto";
-//
-// [-62 +61]
-//     content = <ClothesDetail key={`${user.userId}-${clothesId}`} userId={user.userId} clothesId={clothesId}
-//
-// [-77 +76]
-// function ClothesDetail({ userId, clothesId, classifying, setClassifying }) {
-//
-// [-99 +97,0]
-//         localPhoto: readLocalPhoto(userId, detail.value.imageUrl),
-//
-// [-107 +105]
-//   }, [userId, clothesId, attempt]);
-//
-// [-121 +119]
-//   return <ClothesEditForm detail={result.detail} localPhoto={result.localPhoto}
-//
-// [-126 +124]
-// function ClothesEditForm({ detail, localPhoto, initialLocations, locationError, classifying, setClassifying }) {
-//
-// [-166 +164]
-//   const isSavedPhotoMissing = isLocalPhotoUrl(detail.imageUrl) && !localPhoto && !photoPreview;
-//
-// [-388 +386]
-//           previewUrl={photoPreview || localPhoto || getDisplayPhotoUrl(savedPhotoUrl)}
-//
-// [-392,3 +389,0]
-//         {isSavedPhotoMissing && (
-//           <p className="text-xs text-sub">이 브라우저에 저장된 사진이 없어요. 사진을 다시 선택해 주세요.</p>
-//         )}
-// 2026-12-04 변경 전 끝
