@@ -8,7 +8,7 @@ export default function Chip({ children, selected = false, showCheck = false, on
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border px-3.5 text-sm ${
+      className={`inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border px-4 text-sm ${
         selected
           ? "border-brand bg-brand font-bold text-white"
           : "border-border bg-white font-normal text-ink hover:border-brand hover:text-brand"

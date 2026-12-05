@@ -5,6 +5,7 @@ export { default as BottomTab } from "./layout/BottomTab";
 
 // 누르거나 하나만 고르는 컨트롤.
 export { default as Button } from "./control/Button";
+export { default as BackLink } from "./control/BackLink";
 export { default as Chip } from "./control/Chip";
 export { default as Toggle } from "./control/Toggle";
 export { default as CheckItem } from "./control/CheckItem";
