@@ -46,16 +46,43 @@ const LAYERABLE_OPTIONS = [
 const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 
 const NO_STORAGE_LOCATION = { id: "", name: "지정 없음" };
-const DEFAULT_STORAGE_LOCATIONS = [
-  { id: "default-master-closet", name: "안방 옷장" },
-  { id: "default-master-drawer", name: "안방 서랍 2칸" },
-  { id: "default-small-room-closet", name: "작은방 옷장" },
-  { id: "default-shoe-cabinet", name: "신발장" },
-  { id: "default-storage-box", name: "창고 리빙박스" },
-];
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_CLASSIFICATION_PHOTO_SIDE = 768;
+const SMALL_CLASSIFICATION_PHOTO_BYTES = 160 * 1024;
+
+async function resizePhotoForClassification(file) {
+  // GIF는 애니메이션을 유지한다.
+  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const longestSide = Math.max(bitmap.width, bitmap.height);
+    if (longestSide <= MAX_CLASSIFICATION_PHOTO_SIDE && file.size <= SMALL_CLASSIFICATION_PHOTO_BYTES) {
+      return file;
+    }
+
+    const scale = Math.min(1, MAX_CLASSIFICATION_PHOTO_SIDE / longestSide);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return file;
+
+    // 투명한 PNG가 JPEG에서 검은색 배경으로 바뀌지 않도록 흰색을 채운다.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const resized = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    return resized && resized.size < file.size ? resized : file;
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close();
+  }
+}
 
 export default function ClothesRegistrationPage() {
   const [formVersion, setFormVersion] = useState(0);
@@ -128,11 +155,6 @@ function ClothesRegistrationForm() {
   const [storageStatus, setStorageStatus] = useState(DEFAULT_STORAGE_STATUS);
 
   const [locations, setLocations] = useState([]);
-  const locationOptions = [
-    ...locations.map(({ storageLocationId, name }) => ({ id: String(storageLocationId), name })),
-    ...DEFAULT_STORAGE_LOCATIONS.filter((option) => !locations.some(({ name }) => name === option.name)),
-    NO_STORAGE_LOCATION,
-  ];
   const [loadingLocations, setLoadingLocations] = useState(true);
   const [locationLoadError, setLocationLoadError] = useState("");
   const [newLocation, setNewLocation] = useState("");
@@ -193,7 +215,9 @@ function ClothesRegistrationForm() {
     setAmbiguousPhoto(false);
 
     try {
-      const result = await classifyClothes(file, request.signal);
+      const classificationPhoto = await resizePhotoForClassification(file);
+      if (request.signal.aborted) return;
+      const result = await classifyClothes(classificationPhoto, request.signal);
       if (request.signal.aborted) return;
       if (!result?.name || !result.subType || !Object.hasOwn(CLOTHES_CATEGORIES, result.category)
           || !Object.hasOwn(MATERIAL_LABELS, result.material)) {
@@ -245,12 +269,7 @@ function ClothesRegistrationForm() {
     try {
       const location = await createStorageLocation(name);
       setLocations((previous) => [...previous, location]);
-      const savedId = String(location.storageLocationId);
-      const defaultLocation = DEFAULT_STORAGE_LOCATIONS.find((option) => option.name === location.name);
-      setStorageLocationId(savedId);
-      if (defaultLocation) {
-        setPieces((previous) => previous.map((piece) => piece === defaultLocation.id ? savedId : piece));
-      }
+      setStorageLocationId(String(location.storageLocationId));
       setNewLocation("");
       setLocationOpen(false);
     } catch (error) {
@@ -321,23 +340,9 @@ function ClothesRegistrationForm() {
     setSaving(true);
 
     try {
-      const resolvedIds = new Map();
-      for (const id of new Set(locationIds)) {
-        const defaultLocation = DEFAULT_STORAGE_LOCATIONS.find((option) => option.id === id);
-        if (!defaultLocation) {
-          resolvedIds.set(id, id === NO_STORAGE_LOCATION.id ? null : Number(id));
-          continue;
-        }
-
-        const location = await createStorageLocation(defaultLocation.name);
-        const savedId = String(location.storageLocationId);
-        resolvedIds.set(id, location.storageLocationId);
-        setLocations((previous) => [...previous, location]);
-        setStorageLocationId((previous) => previous === id ? savedId : previous);
-        setPieces((previous) => previous.map((piece) => piece === id ? savedId : piece));
-      }
-
-      const storageLocations = locationIds.map((id) => ({ storageLocationId: resolvedIds.get(id) }));
+      const storageLocations = locationIds.map((id) => ({
+        storageLocationId: id === NO_STORAGE_LOCATION.id ? null : Number(id),
+      }));
       await createClothes({
         ...clothesData,
         ...(multiple ? { pieces: storageLocations } : storageLocations[0]),
@@ -368,7 +373,10 @@ function ClothesRegistrationForm() {
     setLocationOpen(false);
   }, []);
 
-  const storageOptions = locationOptions.map(({ id, name }) => ({ value: id, label: name }));
+  const storageOptions = [
+    ...locations.map(({ storageLocationId, name }) => ({ value: String(storageLocationId), label: name })),
+    { value: NO_STORAGE_LOCATION.id, label: NO_STORAGE_LOCATION.name },
+  ];
   const categoryOptions = Object.entries(CLOTHES_CATEGORIES).map(([value, { label }]) => ({ value, label }));
   const materialOptions = Object.entries(MATERIAL_LABELS).map(([value, label]) => ({ value, label }));
   const statusOptions = Object.entries(STORAGE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
