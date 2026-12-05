@@ -18,7 +18,7 @@ export default function Select({ label, options = [], value, onChange, error, id
   return (
     <div className="flex flex-col">
       {label ? (
-        <label htmlFor={selectId} className="mb-2 text-[13px] font-medium text-ink">
+        <label htmlFor={selectId} className="mb-1.5 text-[13px] font-medium text-ink">
           {label}
         </label>
       ) : null}
@@ -40,7 +40,7 @@ export default function Select({ label, options = [], value, onChange, error, id
         ))}
       </select>
       {error ? (
-        <p id={errorId} className="mt-2 text-xs text-error">
+        <p id={errorId} className="mt-1.5 text-xs text-error">
           {error}
         </p>
       ) : null}

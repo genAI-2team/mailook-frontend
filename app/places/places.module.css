@@ -1,66 +1,66 @@
-/* [변경 후 — 2026-11-27] 공통 UI의 색/서체를 사용하고 화면 너비를 채운다. */
-/* [변경 전 — 2026-11-28] .shell의 min-height: 100svh */
-/* [변경 후 — 2026-11-28] 공통 헤더·푸터 사이의 본문 영역을 채운다. */
-.shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--color-bg-1); }
-/* [변경 전 — 2026-11-27] .page { flex: 1; width: 100%; padding: 40px clamp(20px, 4vw, 72px); color: var(--color-ink); } */
-/* [변경 후 — 2026-11-27] 공통 Header의 max-w-300 / mx-auto / px-10과 동일하게 정렬한다. */
-.page { box-sizing: border-box; flex: 1; width: 100%; max-width: 1200px; margin-inline: auto; padding: 40px; color: var(--color-ink); }
-.card { width: 100%; margin: 0 auto; }
-.heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 32px; }
-.heading h1 { font-size: clamp(26px, 2.5vw, 36px); font-weight: 700; margin: 6px 0 10px; letter-spacing: -.04em; }
-.heading p { font-size: 14px; color: var(--color-sub); }
-.heading .eyebrow { color: var(--color-brand); font-weight: 700; font-size: 12px; }
-.steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
-.steps li { padding: 9px 16px; border-radius: 24px; background: white; color: var(--color-sub); font-size: 13px; }
-.steps li[aria-current] { background: var(--color-brand); color: white; font-weight: 700; }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-.fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.section { display: flex; flex-direction: column; gap: 20px; padding: 28px; background: white; border: 1px solid var(--color-line); border-radius: 20px; }
-.sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--color-line-2); }
-.sectionHeading h2, .mapHeading h2 { font-size: 20px; font-weight: 700; }
+/* 프로토타입(SignupInfo) 기준. 회원가입 1단계와 같은 880px 흰 카드에 왼쪽 입력, 오른쪽 지도. */
+.shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--color-bg-2); }
+.page { box-sizing: border-box; flex: 1; width: 100%; display: flex; justify-content: center; align-items: flex-start; padding: 48px 24px; color: var(--color-ink); }
+.card { box-sizing: border-box; width: 100%; max-width: 880px; padding: 36px 40px; background: #ffffff; border-radius: 18px; display: flex; flex-direction: column; gap: 24px; }
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.titleBlock { display: flex; flex-direction: column; gap: 6px; }
+.heading h1 { margin: 0; font-size: 24px; font-weight: 700; }
+.heading p { margin: 0; font-size: 14px; color: var(--color-sub); }
+.heading p[role="status"] { font-size: 12px; }
+.steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.steps li { padding: 6px 12px; border-radius: 999px; background: var(--color-bg-2); color: var(--color-sub); font-size: 13px; }
+.steps li[aria-current] { background: var(--color-brand); color: #ffffff; font-weight: 700; }
+.columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.section { display: flex; flex-direction: column; gap: 16px; }
+.section + .section { padding-top: 24px; border-top: 1px solid var(--color-line-2); }
+.sectionHeading { display: flex; align-items: baseline; gap: 8px; }
+.sectionHeading h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .sectionHeading span { font-size: 12px; color: var(--color-sub); }
-.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label, .choiceGroup legend { font-size: 13px; font-weight: 500; }
 .searchRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.timeRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-/* [신규 — 2026-11-28] 오전/오후 + 직접 입력 가능한 시·분 목록 + 기존 시계 선택창. */
-.timeInput { position: relative; display: flex; align-items: center; gap: 3px; min-height: 40px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: 10px; background: white; }
+.timeRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* 오전/오후 + 직접 입력 가능한 시·분 목록 + 시계 선택창. */
+.timeInput { position: relative; display: flex; align-items: center; gap: 3px; min-height: 40px; padding: 0 8px 0 12px; border: 1px solid var(--color-border); border-radius: 10px; background: #ffffff; }
 .timeInput:focus-within { border-color: var(--color-brand); }
 .timeInput[data-invalid="true"] { border-color: var(--color-error); }
 .timePart { position: relative; min-width: 0; }
-.timeOptions { position: absolute; z-index: 10; top: calc(100% + 9px); left: 0; width: 180px; max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; background: white; box-shadow: 0 8px 24px #0002; }
+.timeOptions { position: absolute; z-index: 10; top: calc(100% + 9px); left: 0; width: 180px; max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; background: #ffffff; box-shadow: 0 8px 24px rgba(26, 28, 31, .12); }
 .timeOptions button { min-height: 32px; font-size: 13px; border-radius: 6px; cursor: pointer; }
-.timeOptions button:hover, .timeOptions button[aria-selected="true"] { background: var(--color-brand); color: white; }
-.timeInput select { min-width: 48px; padding: 4px 0; background: transparent; font-size: 13px; }
-.timeInput input:not(.nativeTime) { width: 40px; min-width: 0; padding: 4px 0; background: transparent; text-align: center; font-size: 13px; }
+.timeOptions button:hover, .timeOptions button[aria-selected="true"] { background: var(--color-brand); color: #ffffff; }
+.timeInput select { min-width: 48px; padding: 4px 0; background: transparent; font-size: 14px; }
+.timeInput input:not(.nativeTime) { width: 40px; min-width: 0; padding: 4px 0; background: transparent; text-align: center; font-size: 14px; }
 .timeInput input:focus, .timeInput select:focus { outline: 2px solid var(--color-brand); outline-offset: 1px; border-radius: 3px; }
-.clockButton { display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: auto; padding: 4px; cursor: pointer; }
+.clockButton { display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: auto; padding: 4px; color: var(--color-sub); cursor: pointer; }
 .clockButton:focus-visible { outline: 2px solid var(--color-brand); border-radius: 4px; }
 .nativeTime { position: absolute; right: 6px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.choiceGroup { border: 0; padding: 0; margin: 0; min-width: 0; }
-.choiceGroup legend { padding-bottom: 10px; }
+.choiceGroup { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.choiceGroup legend { padding-bottom: 6px; }
 .choiceGroup:disabled, .fields:disabled { opacity: .6; }
-.days { display: flex; flex-wrap: wrap; gap: 8px; }
-.consent { margin-bottom: 8px; }
-.help, .coordinate { font-size: 12px; color: var(--color-sub); line-height: 1.7; }
-.error { font-size: 12px; color: var(--color-error); margin-top: 6px; }
-.mapArea { min-width: 0; position: sticky; top: 24px; background: white; border: 1px solid var(--color-line); border-radius: 20px; padding: 24px; }
-.mapHeading { margin-bottom: 20px; }
-.mapHeading p, .mapArea > p { color: var(--color-sub); font-size: 13px; line-height: 1.7; margin-top: 8px; }
-.mapFrame { position: relative; height: clamp(360px, 58svh, 720px); border-radius: 14px; overflow: hidden; background: var(--color-photo); }
+/* 가는 요일은 7칸 같은 폭의 네모 버튼(프로토타입)으로 맞춘다. */
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.days > button { width: 100%; height: 40px; padding-inline: 0; justify-content: center; border-radius: 10px; }
+.consent { margin: 0; }
+.help, .coordinate { margin: 0; font-size: 12px; color: var(--color-sub); line-height: 1.55; }
+.error { font-size: 12px; color: var(--color-error); margin: 6px 0 0; }
+.mapArea { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mapHeading { display: flex; flex-direction: column; gap: 4px; }
+.mapHeading h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.mapHeading p, .mapArea > p { margin: 0; color: var(--color-sub); font-size: 12px; line-height: 1.55; }
+.mapFrame { position: relative; height: 360px; border-radius: 14px; overflow: hidden; background: var(--color-photo); }
 .mapCanvas { width: 100%; height: 100%; }
-.mapPlaceholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; color: var(--color-sub); font-size: 13px; }
-.locationButton { width: 100%; margin-top: 16px; }
+.mapPlaceholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 24px; color: var(--color-sub); font-size: 12px; }
+.mapPlaceholder strong { font-size: 14px; font-weight: 400; }
+.locationButton { width: 100%; }
 .mapArea .notice { color: var(--color-brand); }
-.results { max-height: 200px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 10px; list-style: none; padding: 0; }
+.results { max-height: 200px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 10px; list-style: none; margin: 0; padding: 0; }
 .results button { width: 100%; padding: 12px; text-align: left; cursor: pointer; font-size: 13px; line-height: 1.6; }
 .results button:hover { background: var(--color-bg-1); }
-.actions { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; padding: 24px 0 0; border-top: 1px solid var(--color-line); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-line-2); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 900px) { .columns { grid-template-columns: 1fr; gap: 20px; } .mapArea { position: static; } .mapFrame { height: 340px; } .heading { align-items: flex-start; flex-direction: column; } }
-/* [변경 전 — 2026-11-27] 모바일 .page { padding: 24px 16px; } */
-/* [변경 후 — 2026-11-27] 모바일에서도 헤더와 같은 좌우 여백을 유지한다. */
-@media (max-width: 480px) { .page { padding-block: 24px; } .section, .mapArea { padding: 20px 16px; border-radius: 16px; } .sectionHeading { align-items: flex-start; flex-direction: column; } .steps { gap: 4px; } .steps li { font-size: 12px; padding: 8px 12px; } .days { gap: 6px; } }
+@media (max-width: 760px) { .columns { grid-template-columns: 1fr; gap: 24px; } .mapFrame { height: 280px; } .heading { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 480px) { .page { padding: 24px 16px; } .card { padding: 24px 20px; border-radius: 16px; } .steps { gap: 4px; } .steps li { font-size: 12px; padding: 6px 10px; } .days { gap: 4px; } }
 
 /* [변경 전 — 2026-11-27] 아래는 재구성 전 스타일이며 적용되지 않는다.
 .page { min-height: 100svh; padding-bottom: 40px; background: #f4f5f7; color: #292b30; font-family: Arial, "Malgun Gothic", sans-serif; }

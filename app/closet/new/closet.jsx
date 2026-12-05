@@ -14,8 +14,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented,
-  Select, Stepper, WarmthPicker, useToast,
+  AlertBox, BackLink, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker, useToast,
 } from "@/components/common";
 import { cloToLevel, levelToClo } from "@/utils/warmth";
 import {
@@ -25,6 +24,7 @@ import {
   DEFAULT_MATERIAL,
   DEFAULT_STORAGE_STATUS,
   MATERIAL_LABELS,
+  OccasionTag,
   STORAGE_STATUS_LABELS,
 } from "@/constants";
 
@@ -148,6 +148,8 @@ function ClothesRegistrationForm() {
   const [breathability, setBreathability] = useState(BREATHABILITY_OPTIONS[0].value);
   const [neckCover, setNeckCover] = useState(NECK_COVER_OPTIONS[0].value);
   const [layerable, setLayerable] = useState(false);
+  // 어울리는 상황. 고르지 않으면 일상으로 보고 저장하지 않는다.
+  const [occasions, setOccasions] = useState([]);
 
   // 보관 위치 및 상태
 
@@ -282,6 +284,12 @@ function ClothesRegistrationForm() {
 
   // 옷 등록 API 요청
 
+  function toggleOccasion(occasion) {
+    setOccasions((previous) => previous.includes(occasion)
+      ? previous.filter((value) => value !== occasion)
+      : [...previous, occasion]);
+  }
+
   const handleSave = async () => {
 
     if (savingRef.current || classificationRequest.current) return;
@@ -331,6 +339,8 @@ function ClothesRegistrationForm() {
       layerable: isUpperBody ? layerable : false,
 
       storageStatus: storageStatus,
+
+      tags: occasions,
     };
     clothesData.userEdited = !classification || [
       "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable",
@@ -433,17 +443,19 @@ function ClothesRegistrationForm() {
 
   return (
     <main inert={classifying} aria-busy={classifying}
-      className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-6 py-8 md:px-10">
+      className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-5 pt-8 pb-12 sm:px-10">
       <PhotoClassificationLoading open={classifying} />
-      <Button onClick={() => router.push("/closet")} variant="text" className="w-fit">‹ 내 옷장</Button>
-      <h1 className="text-[28px] font-bold text-ink">옷 등록</h1>
+      <header className="flex flex-col gap-2">
+        <BackLink href="/closet">내 옷장</BackLink>
+        <h1 className="text-[28px] font-bold text-ink">옷 등록</h1>
+      </header>
 
-      <div className="grid gap-10 md:grid-cols-[38%_1fr]">
+      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-16">
         {/* 사진 선택 및 분류 안내 */}
         <section className="flex flex-col gap-3">
           <PhotoUpload
             title="옷 사진 올리기"
-            height="clamp(240px, 30vw, 440px)"
+            height="clamp(240px, 32vw, 420px)"
             previewUrl={imagePreview}
             onSelect={handleImage}
           />
@@ -456,10 +468,10 @@ function ClothesRegistrationForm() {
           <p className="text-xs text-sub">쇼핑몰 상품 사진을 저장해서 올려도 돼요.</p>
         </section>
 
-        <fieldset disabled={classifying} aria-busy={classifying} className="flex min-w-0 flex-col gap-5">
+        <fieldset disabled={classifying} aria-busy={classifying} className="flex min-w-0 flex-col gap-4">
           <div>
-            <h2 className="text-lg font-bold">AI 분류 결과</h2>
-            <p role="status" className="mt-1 text-sm text-sub">
+            <h2 className="text-[17px] font-bold">AI 분류 결과</h2>
+            <p role="status" className="mt-1 text-[13px] text-sub">
               {classificationMessage}
             </p>
           </div>
@@ -492,42 +504,42 @@ function ClothesRegistrationForm() {
               <WarmthPicker value={warmth} onChange={setWarmth} hint="직접 조절할 수 있어요." />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="mb-2 text-[13px] font-medium">통풍</p>
+                  <p className="mb-1.5 text-[13px] font-medium">통풍</p>
                   <Segmented
                     label="통풍"
                     options={BREATHABILITY_OPTIONS}
                     value={breathability}
                     onChange={setBreathability}
                   />
-                  <p className="mt-2 text-xs text-sub">
+                  <p className="mt-1.5 text-xs text-sub">
                     덥고 습한 날 추천에 써요.
                   </p>
                 </div>
                 {isUpperBody && (
                   <div>
-                    <p className="mb-2 text-[13px] font-medium">목 부분</p>
+                    <p className="mb-1.5 text-[13px] font-medium">목 부분</p>
                     <Segmented
                       label="목 부분"
                       options={NECK_COVER_OPTIONS}
                       value={neckCover}
                       onChange={setNeckCover}
                     />
-                    <p className="mt-2 text-xs text-sub">
+                    <p className="mt-1.5 text-xs text-sub">
                       상의와 원피스만 정해요. 바람 부는 날 추천에 써요.
                     </p>
                   </div>
                 )}
                 {isUpperBody && (
                   <div>
-                    <p className="mb-2 text-[13px] font-medium">겹쳐 입기</p>
+                    <p className="mb-1.5 text-[13px] font-medium">겹쳐 입기</p>
                     <Segmented
                       label="겹쳐 입기"
                       options={LAYERABLE_OPTIONS}
                       value={layerable}
                       onChange={setLayerable}
                     />
-                    <p className="mt-2 text-xs text-sub">
-                      조끼·끈 원피스처럼 안에 다른 상의를 받쳐 입을 수 있으면 &apos;겹쳐 입기 가능&apos;
+                    <p className="mt-1.5 text-xs text-sub">
+                      다른 옷과 겹쳐 입을 수 있는지 여부예요.
                     </p>
                   </div>
                 )}
@@ -535,21 +547,36 @@ function ClothesRegistrationForm() {
             </>
           )}
 
-          <div className="border-t border-line pt-5">
-            <h2 className="text-lg font-bold">보관 위치</h2>
-            <p className="mt-1 text-sm text-sub">추천받을 때 어디서 꺼내면 되는지 같이 알려드려요.</p>
+          <section aria-labelledby="clothes-occasion" className="mt-3 flex flex-col gap-2.5 border-t border-line-2 pt-6">
+            <div className="flex items-baseline gap-2">
+              <h2 id="clothes-occasion" className="text-[17px] font-bold">어울리는 상황</h2>
+              <span className="text-xs text-sub">선택 · 여러 개</span>
+            </div>
+            <div role="group" aria-labelledby="clothes-occasion" className="flex flex-wrap gap-2">
+              {Object.entries(OccasionTag).map(([occasion, label]) => (
+                <Chip key={occasion} selected={occasions.includes(occasion)} showCheck onClick={() => toggleOccasion(occasion)}>
+                  {label}
+                </Chip>
+              ))}
+            </div>
+            <p className="text-xs text-sub">아무것도 고르지 않으면 &apos;일상&apos;으로 봐요. AI가 자동으로 붙이지 않고, 추천 때 참고만 해요.</p>
+          </section>
+
+          <div className="mt-3 border-t border-line-2 pt-6">
+            <h2 className="text-[17px] font-bold">보관 위치</h2>
+            <p className="mt-1 text-[13px] text-sub">추천받을 때 어디서 꺼내면 되는지 같이 알려드려요.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Select label="위치" options={storageOptions} value={storageLocationId} onChange={setStorageLocationId} />
-              <Button variant="text" size="sm" className="self-start" onClick={() => setLocationOpen(true)} disabled={loadingLocations || saving}>
-                ＋ 새 위치 만들기
+              <Button variant="text" size="sm" className="min-h-9 self-start px-0! text-[13px]" onClick={() => setLocationOpen(true)} disabled={loadingLocations || saving}>
+                + 새 위치 만들기
               </Button>
               {loadingLocations && <Loading variant="text" message="보관 위치를 불러오는 중이에요." />}
               {locationLoadError && <AlertBox message={locationLoadError} />}
             </div>
             <div>
-              <p className="mb-2 text-[13px] font-medium">지금 상태</p>
+              <p className="mb-1.5 text-[13px] font-medium">지금 상태</p>
               <Segmented label="지금 상태" options={statusOptions} value={storageStatus} onChange={setStorageStatus} />
             </div>
           </div>
@@ -557,7 +584,7 @@ function ClothesRegistrationForm() {
           <div className="rounded-xl bg-bg-1 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold">같은 옷이 여러 벌인가요?</p>
+                <p className="text-sm font-bold text-ink">같은 옷이 여러 벌인가요?</p>
                 <p className="mt-1 text-xs text-sub">똑같은 양말·티셔츠처럼 같은 옷을 여러 벌 가지고 있다면 한 번에 등록해요.</p>
               </div>
               <Chip selected={multiple} onClick={() => setMultiple((current) => !current)}>
@@ -597,7 +624,7 @@ function ClothesRegistrationForm() {
             계절이 지나 보관해두었다면 &apos;보관 중&apos;으로 두세요. 바로 추천하지 않고, 필요한 시기가 오면 꺼내라고 알려드려요.
           </p>
           {saveError && <AlertBox message={saveError} />}
-          <div className="flex justify-end gap-3 border-t border-line pt-5">
+          <div className="flex justify-end gap-2 border-t border-line-2 pt-5">
             <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
             <Button onClick={handleSave} disabled={saving || loadingLocations || isRestoring}>
               {saving ? "저장 중…" : "옷장에 저장"}

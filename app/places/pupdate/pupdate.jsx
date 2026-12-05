@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { Button, Input, Segmented, Chip, EmptyState } from "@/components/common";
+import { BackLink, Button, Chip, EmptyState, Input, Segmented } from "@/components/common";
 import { PLACE_TYPE, PLACE_ENVIRONMENT, PLACE_DAYS, PLACE_ENVIRONMENTS, PLACE_INDOOR_TEMPS } from "@/constants";
 import { useAuth } from "@/app/context/AuthContext";
 import { getMyPlaces, saveMyPlace, deleteMyPlace } from "@/api/placeEditor";
@@ -216,7 +216,7 @@ function Editor({ user, isRestoring }) {
   // 9. 같은 화면에서 HOME/활동 장소를 구분한다. HOME은 삭제 버튼 대신 안내문을 표시한다.
   return <main className={styles.page} data-screen-id="placeUpdate" lang="ko">
     <header className={styles.heading}>
-      <Button href="/profile" variant="text" size="sm">‹ 내 성향</Button>
+      <BackLink href="/profile">내 성향</BackLink>
       <h1>장소 · 일정 설정</h1>
       <p className={styles.help}>활동 장소마다 가는 요일과 시간을 정하면, 그날 들르는 곳을 시간 순서대로 이어 동선과 날씨를 계산해요.</p>
     </header>

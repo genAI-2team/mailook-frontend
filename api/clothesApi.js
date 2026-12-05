@@ -19,10 +19,6 @@ export async function getClothesDetail(clothesId, signal) {
   return await api.get(`/api/clothes/${clothesId}`, { baseURL: "", signal });
 }
 
-export async function getClothesPhoto(imageUrl, signal) {
-  return await api.get(imageUrl, { baseURL: "", responseType: "blob", signal });
-}
-
 export async function classifyClothes(image, signal) {
   const compressedImage = await compressImage(image);
 
