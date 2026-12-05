@@ -14,7 +14,7 @@ const CAMERA_ICON = (
 // previewUrl이 있으면 점선 없이 사진 칸으로 두고, 12px 아래에 같은 폭의 바꾸기 버튼을 둔다.
 export default function PhotoUpload({
   title,
-  description = "끌어다 놓거나 눌러서 골라주세요",
+  description = "파일을 끌어다 놓거나 클릭해서 선택하세요",
   icon = CAMERA_ICON,
   height,
   previewUrl,
@@ -60,7 +60,7 @@ export default function PhotoUpload({
         {previewUrl ? (
           // 올린 파일은 blob 주소라 next/image로 못 그린다.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={previewUrl} alt="" className="h-full w-full object-contain" />
+          <img src={previewUrl} alt="" className="h-full w-full object-cover" />
         ) : (
           <>
             <span className="flex size-9 items-center justify-center text-sub">{icon}</span>
