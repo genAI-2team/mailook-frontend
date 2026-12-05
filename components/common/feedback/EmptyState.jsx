@@ -5,7 +5,7 @@ import { periodLines } from "./text";
 // icon은 24px 선 아이콘을 넘기면 흰 원 안에 놓인다.
 export default function EmptyState({ icon, title, description, actionLabel, actionHref }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl bg-bg-1 px-8 py-14 text-center">
+    <div className="flex flex-col items-center rounded-2xl bg-bg-1 px-8 py-12 text-center">
       {icon ? (
         <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full text-sub">
           {icon}
