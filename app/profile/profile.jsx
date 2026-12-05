@@ -301,7 +301,7 @@ export default function Profile() {
 
   if (setting === undefined) {
     return (
-      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-10 py-8">
+      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-10 pt-8 pb-12">
         <p className="text-sm text-sub">불러오는 중…</p>
       </main>
     );
@@ -420,7 +420,7 @@ export default function Profile() {
   const openField = SETTING_FIELDS.find((field) => field.key === settingKey) || null;
 
   return (
-    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 py-8">
+    <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-[28px] font-bold text-ink">내 성향</h1>
         <p className="m-0 text-sm text-sub">피드백이 쌓일수록 추천이 정확해져요.</p>
