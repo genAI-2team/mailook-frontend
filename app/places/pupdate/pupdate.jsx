@@ -11,19 +11,13 @@ import { PLACE_TYPE, PLACE_ENVIRONMENT, PLACE_DAYS, PLACE_ENVIRONMENTS, PLACE_IN
 import { useAuth } from "@/app/context/AuthContext";
 import { getMyPlaces, saveMyPlace, deleteMyPlace } from "@/api/placeEditor";
 import { searchPlaceAddresses } from "../place-form.mjs";
+import PlaceIcon from "../PlaceIcon";
 import styles from "./pupdate.module.css";
 import PlaceTimeInput from "../PlaceTimeInput";
 
 const blank = () => ({ name: "", address: "", latitude: null, longitude: null, days: [],
   departTime: "", arriveTime: "", leaveTime: "", environment: "", indoorTemp: "" });
 const errorMessage = (error) => error.response?.data?.message || error.message || "요청에 실패했습니다.";
-
-function PlaceIcon({ home = false }) {
-  return <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-    {home ? <><path d="m3 10 9-7 9 7v10H3Z" /><path d="M9 20v-7h6v7" /></>
-      : <><rect x="3" y="7" width="18" height="14" rx="2" /><path d="M8 7V3h8v4M3 12h18M10 12v3h4v-3" /></>}
-  </svg>;
-}
 
 export default function PlaceUpdate() {
   // 1. 공통 로그인 정보를 받는다. 계정이 바뀌면 key를 바꿔 이전 회원의 화면 상태를 폐기한다.

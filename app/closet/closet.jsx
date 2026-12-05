@@ -323,7 +323,7 @@ function ClosetList({ category, page }) {
           />
         )}
         {hasClothes && (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
             {clothes.map((item) => (
               <ClothesCard
                 key={item.clothesId}

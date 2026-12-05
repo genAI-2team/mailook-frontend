@@ -1,7 +1,7 @@
 /* 프로토타입(Login) 기준. 왼쪽 사진 소개, 오른쪽 560px 로그인 칸. */
 .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 560px); width: 100%; min-height: 100vh; min-height: 100dvh; margin: 0; color: var(--color-ink); background: #ffffff; }
 .page * { box-sizing: border-box; }
-.page button { font: inherit; cursor: pointer; }
+.page button { font-family: inherit; cursor: pointer; }
 .page button:disabled { opacity: .6; cursor: default; }
 .page button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .previewColumn { display: flex; flex-direction: column; min-width: 0; }

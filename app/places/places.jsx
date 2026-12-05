@@ -9,7 +9,8 @@ import { trace, logExecution } from "@/app/lib/logger";
 // [변경 후 — 2026-11-28] /places로 이동하고 스타일 이름을 통일한다.
 import styles from "./places.module.css";
 // [변경 후 — 2026-11-27] 공통 화면 요소와 enum 상수를 사용한다.
-import { Button, Input, Chip, Segmented, CheckItem, AlertBox } from "@/components/common";
+import { Button, Input, Chip, Segmented, AlertBox } from "@/components/common";
+import PlaceIcon from "./PlaceIcon";
 import { PLACE_TYPE, PLACE_ENVIRONMENT, INDOOR_TEMP } from "@/constants";
 // [신규 — 2026-11-27] 가입 화면에서 설정한 회원 정보를 공통 Context로 받는다.
 import { useAuth } from "@/app/context/AuthContext";
@@ -43,7 +44,7 @@ export default function Places({ returnToHome = false }) {
   useEffect(() => {
     logExecution("EFFECT Places: ?? ??");
   }, []);
-  const [input, setInput] = useState({ home_address: "", depart_time: "07:30", home_arrive_time: "19:00", name: "", address: "", arrive_time: "09:00", leave_time: "18:30", day_of_week: ["MON", "TUE", "WED", "THU", "FRI"], environment: PLACE_ENVIRONMENT.INDOOR, indoor_temp: INDOOR_TEMP.NORMAL, location_consent: false });
+  const [input, setInput] = useState({ home_address: "", depart_time: "07:30", home_arrive_time: "19:00", name: "", address: "", arrive_time: "09:00", leave_time: "18:30", day_of_week: ["MON", "TUE", "WED", "THU", "FRI"], environment: PLACE_ENVIRONMENT.INDOOR, indoor_temp: INDOOR_TEMP.NORMAL, location_consent: true });
   const [positions, setPositions] = useState({ home_address: null, address: null });
   const [searchResults, setSearchResults] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -315,22 +316,31 @@ export default function Places({ returnToHome = false }) {
           <div className={styles.heading}>
             {/* [변경 전 — 2026-11-27] 계정 표시 없이 안내 문구만 출력했다. */}
             {/* [변경 후 — 2026-11-27] 서버에서 가입 완료된 계정 정보를 표시한다. */}
-            <div className={styles.titleBlock}><h1 id="places-title">회원가입</h1><p>집과 활동 장소, 가는 시간을 알려주세요.</p>
-              <p role="status">{isRestoring ? "가입 계정 확인 중…" : user ? `가입 계정: ${user.email}${user.nickname ? ` · ${user.nickname}님` : ""}` : "회원가입 또는 로그인 후 기본 정보를 등록해 주세요."}</p>
-            </div>
-            <ol className={styles.steps} aria-label="회원가입 단계"><li>1 계정</li><li aria-current="step">2 기본 정보</li><li>3 내 성향</li></ol>
+            {/* 가입 도중 나갔다가 다시 들어온 회원(complete-places)은 가입 단계 대신 장소 설정 안내를 보여 준다. */}
+            {returnToHome ? (
+              <div className={styles.titleBlock}>
+                <h1 id="places-title">내 장소 설정하기</h1>
+                <p>집과 활동 장소, 가는 시간을 알려주세요.</p>
+                <p role="status" className={styles.notice}>내 장소를 아직 설정하지 않았어요. 장소를 등록해야 동선에 맞는 날씨와 옷차림을 추천받을 수 있어요.</p>
+              </div>
+            ) : (
+              <>
+                <div className={styles.titleBlock}><h1 id="places-title">회원가입</h1><p>집과 활동 장소, 가는 시간을 알려주세요.</p></div>
+                <ol className={styles.steps} aria-label="회원가입 단계"><li>1 계정</li><li aria-current="step">2 기본 정보</li><li>3 내 성향</li></ol>
+              </>
+            )}
           </div>
           <form onSubmit={handleNext} aria-busy={busy}>
             <div className={styles.columns}>
               <fieldset className={styles.fields} disabled={busy}>
                 <legend className={styles.srOnly}>집과 활동 장소 정보</legend>
                 <section className={styles.section} aria-labelledby="home-title">
-                  <div className={styles.sectionHeading}><h2 id="home-title">집</h2><span>매일의 출발점</span></div>
+                  <div className={styles.sectionHeading}><span className={styles.sectionIcon}><PlaceIcon home size={20} /></span><div><h2 id="home-title">집</h2><span>매일의 출발점</span></div></div>
                   {addressField("home_address", "집 주소")}
                   <div className={styles.timeRow}>{timeField("depart_time", "나가는 시간")}{timeField("home_arrive_time", "돌아오는 시간", "arrive_time")}</div>
                 </section>
                 <section className={styles.section} aria-labelledby="activity-title">
-                  <div className={styles.sectionHeading}><h2 id="activity-title">활동 장소</h2><span>직장 · 학교 · 자주 가는 곳</span></div>
+                  <div className={styles.sectionHeading}><span className={styles.sectionIcon}><PlaceIcon size={20} /></span><div><h2 id="activity-title">활동 장소</h2><span>직장 · 학교 · 자주 가는 곳</span></div></div>
                   <Input id="name" name="name" label="장소 이름" placeholder="예: 직장, 학교, 운동" value={input.name} onChange={handleChange} maxLength={30} error={errors.name} />
                   {addressField("address", "활동 장소 주소")}
                   <fieldset className={styles.choiceGroup}><legend>가는 요일</legend>
@@ -348,7 +358,6 @@ export default function Places({ returnToHome = false }) {
                   </fieldset>
                   <p className={styles.help}>다른 활동 장소는 가입 후 장소·일정 설정에서 추가할 수 있어요.</p>
                 </section>
-                <div className={styles.consent}><CheckItem checked={input.location_consent} title="위치 정보 이용에 동의합니다. (필수)" description="주소는 동 단위, 좌표는 소수점 둘째 자리까지만 저장해요." onChange={checked => handleChange({ target: { name: "location_consent", type: "checkbox", checked } })} />{errorFor("location_consent")}</div>
               </fieldset>
           <aside className={styles.mapArea} aria-label="지도 안내"><div className={styles.mapHeading}><h2>장소 확인</h2><p>검색한 집과 활동 장소를 지도에서 확인하세요.</p></div>
             {appKey && <Script
@@ -375,7 +384,7 @@ export default function Places({ returnToHome = false }) {
             {/* [변경 전 — 2026-11-28] <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button> */}
             {/* [변경 후 — 2026-11-28] 회원 확인이 끝나고 닉네임이 없는 경우에만 이전 버튼을 표시한다. */}
             <div className={styles.actions}>
-              {returnToHome && <><Button variant="secondary" disabled={busy} onClick={() => router.replace("/")}>뒤로</Button><Button variant="text" disabled={busy} onClick={() => router.replace("/")}>닫기</Button></>}
+              {returnToHome && <Button variant="secondary" disabled={busy} onClick={() => router.replace("/")}>이전</Button>}
               {!returnToHome && !isRestoring && !user?.nickname && (
                 <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button>
               )}

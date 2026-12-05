@@ -11,11 +11,10 @@ export default function AlertBox({ title, message, actionLabel, onAction }) {
       role="alert"
       className="flex flex-wrap items-center gap-4 rounded-2xl border border-warn-border bg-warn-bg px-6 py-5"
     >
-      <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true" className="shrink-0 text-warn">
-        <path
-          fill="currentColor"
-          d="M8 1.4 15 14.2H1L8 1.4Zm0 4.4-.05 3.8h1.1L8.1 5.8H8ZM8.9 11.3a.9.9 0 1 1-1.8 0 .9.9 0 0 1 1.8 0Z"
-        />
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-warn">
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
       </svg>
       <div className="min-w-48 flex-1">
         {title ? <p className="text-[15px] font-bold text-ink">{title}</p> : null}

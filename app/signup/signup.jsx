@@ -44,6 +44,10 @@ export default function Signup({ completePlaces = false }) {
   const [busy, setBusy] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [locationConsent, setLocationConsent] = useState(false);
+  // 비밀번호 규칙(백엔드 SignupService와 같은 식). 입력하는 동안 어기면 안내 문구를 빨갛게 보인다.
+  const passwordRule = "영문자로 시작 · 영문·숫자 혼합 · 최대 " + SIGNUP_LIMITS.PASSWORD + "자";
+  const passwordRuleBroken = input.password !== "" && !/^(?=[A-Za-z0-9]{2,20}$)(?=.*[0-9])[A-Za-z][A-Za-z0-9]*$/.test(input.password);
+  const confirmMismatch = input.confirmPassword !== "" && input.confirmPassword !== input.password;
 
   function validateEmail(email) {
     // logExecution("FUNCTION Signup.validateEmail");
@@ -193,8 +197,8 @@ export default function Signup({ completePlaces = false }) {
               <div className={styles.fields}>
                 <Input id="signup-email" label="이메일" name="email" type="email" autoComplete="username" placeholder="name@example.com" maxLength={SIGNUP_LIMITS.EMAIL} value={completePlaces ? user?.email ?? "" : input.email} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.email} hint={completePlaces ? "현재 로그인한 계정을 그대로 사용합니다." : "최대 " + SIGNUP_LIMITS.EMAIL + "자"} />
                 {!completePlaces && <>
-                <Input id="signup-password" label="비밀번호" name="password" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.password} onChange={handleChange} onBlur={handleBlur} error={errors.password} hint={"영문자로 시작 · 영문·숫자 혼합 · 최대 " + SIGNUP_LIMITS.PASSWORD + "자"} />
-                <Input id="signup-confirm" label="비밀번호 확인" className={confirmTouched && input.confirmPassword !== input.password ? styles.confirmMismatch : undefined} name="confirmPassword" type="password" autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.confirmPassword} onChange={handleChange} onBlur={handleBlur} error={errors.confirmPassword} hint="비밀번호를 한 번 더 입력해 주세요." />
+                <Input id="signup-password" label="비밀번호" name="password" type="password" revealable autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.password} onChange={handleChange} onBlur={handleBlur} error={errors.password || (passwordRuleBroken ? passwordRule : "")} hint={passwordRule} />
+                <Input id="signup-confirm" label="비밀번호 확인" name="confirmPassword" type="password" revealable autoComplete="new-password" maxLength={SIGNUP_LIMITS.PASSWORD} value={input.confirmPassword} onChange={handleChange} onBlur={handleBlur} error={errors.confirmPassword || (confirmMismatch ? "비밀번호가 서로 달라요. 다시 입력해 주세요." : "")} hint="비밀번호를 한 번 더 입력해 주세요." />
                 </>}
                 <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={completePlaces ? user?.nickname ?? "" : input.nickname} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
               </div>
