@@ -23,7 +23,7 @@ export default function WarmthPicker({ value = 1, onChange, hint }) {
   const color = warmthColor(level);
 
   return (
-    <div role="group" aria-label="따뜻한 정도" className="w-full">
+    <div role="group" aria-label="따뜻한 정도" className="flex w-full flex-col gap-3 py-2">
       <div className="flex items-center justify-between text-sm font-bold text-ink">
         <span>얇음 · 더운 날</span>
         <span>두꺼움 · 추운 날</span>

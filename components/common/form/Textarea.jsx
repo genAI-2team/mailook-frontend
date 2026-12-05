@@ -11,7 +11,7 @@ export default function Textarea({ label, hint, error, maxLength, rows = 3, id, 
 
   return (
     <div className="flex flex-col">
-      <div className={`mb-2 flex items-baseline gap-2 ${heading ? "" : "justify-between"}`}>
+      <div className={`mb-1.5 flex items-baseline gap-2 ${heading ? "" : "justify-between"}`}>
         {label ? (
           <label htmlFor={areaId} className={heading ? "text-[17px] font-bold text-ink" : "text-[13px] font-medium text-ink"}>
             {label}
@@ -33,11 +33,11 @@ export default function Textarea({ label, hint, error, maxLength, rows = 3, id, 
         {...props}
       />
       {error ? (
-        <p id={`${areaId}-error`} className="mt-2 text-xs text-error">
+        <p id={`${areaId}-error`} className="mt-1.5 text-xs text-error">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${areaId}-hint`} className="mt-2 text-xs text-sub">
+        <p id={`${areaId}-hint`} className="mt-1.5 text-xs text-sub">
           {hint}
         </p>
       ) : null}

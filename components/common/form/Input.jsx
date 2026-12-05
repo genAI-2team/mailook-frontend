@@ -11,7 +11,7 @@ export default function Input({ label, hint, error, id, className, ...props }) {
   return (
     <div className="flex flex-col">
       {label ? (
-        <label htmlFor={inputId} className="mb-2 text-[13px] font-medium text-ink">
+        <label htmlFor={inputId} className="mb-1.5 text-[13px] font-medium text-ink">
           {label}
         </label>
       ) : null}
@@ -25,11 +25,11 @@ export default function Input({ label, hint, error, id, className, ...props }) {
         {...props}
       />
       {error ? (
-        <p id={`${inputId}-error`} className="mt-2 text-xs text-error">
+        <p id={`${inputId}-error`} className="mt-1.5 text-xs text-error">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${inputId}-hint`} className="mt-2 text-xs text-sub">
+        <p id={`${inputId}-hint`} className="mt-1.5 text-xs text-sub">
           {hint}
         </p>
       ) : null}
