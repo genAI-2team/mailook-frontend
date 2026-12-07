@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker,
 } from "@/components/common";
-import { cloToLevel, levelToClo } from "@/utils/warmth";
+import { cloToLevel, isPartialWarmth, levelToClo } from "@/utils/warmth";
 import {
   CLOTHES_CATEGORIES,
   CLOTHES_CATEGORY,
@@ -41,6 +41,11 @@ const LAYERABLE_OPTIONS = [
   { value: false, label: "단독으로 입음" },
   { value: true, label: "겹쳐 입기 가능" },
 ];
+// 소품·양말·신발은 clo가 작아 따뜻한 정도 막대 대신 방한용 여부를 고른다.
+const WINTER_ITEM_OPTIONS = [
+  { value: false, label: "일반" },
+  { value: true, label: "방한용" },
+];
 const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 const NO_STORAGE_LOCATION = { value: "", label: "지정 없음" };
 
@@ -51,7 +56,7 @@ const SMALL_CLASSIFICATION_PHOTO_BYTES = 160 * 1024;
 
 // AI가 채우는 항목. 등록 때 사용자가 AI 값을 고쳤는지 비교할 때도 쓴다.
 export const CLASSIFIED_FIELDS = [
-  "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable",
+  "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable", "winterItem",
 ];
 
 function isUpperBodyCategory(category) {
@@ -70,6 +75,7 @@ export function emptyClothesForm() {
     breathability: BREATHABILITY_OPTIONS[0].value,
     neckCover: false,
     layerable: false,
+    winterItem: false,
     storageLocationId: NO_STORAGE_LOCATION.value,
     storageStatus: DEFAULT_STORAGE_STATUS,
     tags: [],
@@ -88,6 +94,7 @@ export function clothesFormFromDetail(detail) {
     breathability: detail.breathability ?? BREATHABILITY_OPTIONS[0].value,
     neckCover: detail.neckCover ?? false,
     layerable: detail.layerable ?? false,
+    winterItem: detail.winterItem ?? false,
     storageLocationId: String(detail.storageLocationId ?? ""),
     storageStatus: detail.storageStatus ?? DEFAULT_STORAGE_STATUS,
     tags: detail.tags ?? [],
@@ -108,6 +115,7 @@ export function toClothesInfo(form) {
     breathability: isCarryItem ? null : form.breathability,
     neckCover: isUpperBody && form.neckCover,
     layerable: isUpperBody && form.layerable,
+    winterItem: isPartialWarmth(form.category) ? Boolean(form.winterItem) : null,
   };
 }
 
@@ -374,6 +382,7 @@ export default function ClothesForm({
         breathability: result.breathability ?? BREATHABILITY_OPTIONS[0].value,
         neckCover: Boolean(result.neckCover),
         layerable: Boolean(result.layerable),
+        winterItem: Boolean(result.winterItem),
       };
       // 사진을 새로 올리면 직접 고친 값도 전부 새 AI 값으로 덮어쓴다.
       editedFields.current.clear();
@@ -563,7 +572,18 @@ export default function ClothesForm({
 
         {!isCarryItem && (
           <>
-            <WarmthPicker value={form.warmth} onChange={changeWarmth} hint={text.warmthHint} />
+            {isPartialWarmth(form.category) ? (
+              <div className="py-2">
+                <p className="mb-1.5 text-[13px] font-medium">보온</p>
+                <Segmented label="보온" options={WINTER_ITEM_OPTIONS} value={form.winterItem}
+                  onChange={(winterItem) => updateFields({ winterItem })} />
+                <p className="mt-1.5 text-xs text-sub">
+                  액세서리 · 양말 · 신발은 두께 대신 방한용인지로 구분해요. 장갑·울 머플러·털 부츠처럼 추위를 막는 거라면 방한용이에요.
+                </p>
+              </div>
+            ) : (
+              <WarmthPicker value={form.warmth} onChange={changeWarmth} hint={text.warmthHint} />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="mb-1.5 text-[13px] font-medium">통풍</p>

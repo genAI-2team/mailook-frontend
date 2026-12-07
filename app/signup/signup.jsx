@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { logExecution, logUiEvent } from "../lib/logger";
 // [변경 후 — 2026-11-26] 회원가입 API 연결을 추가한다.
-import { maiLookLoginRequest } from "../../api/maiLookLoginApi";
+import { maiLookLoginRequest } from "@/api/maiLookLoginApi";
 import styles from "./signup.module.css";
 // [신규 — 2026-11-27] 공통 화면 요소·입력 제한·회원가입 단계를 참조한다.
 import { Header, Footer, Input, Button, CheckItem, AlertBox } from "@/components/common";
@@ -203,7 +203,7 @@ export default function Signup({ completePlaces = false }) {
                 <Input id="signup-nickname" label="닉네임" name="nickname" autoComplete="nickname" placeholder="사용할 닉네임을 입력해 주세요" maxLength={SIGNUP_LIMITS.NICKNAME} value={completePlaces ? user?.nickname ?? "" : input.nickname} readOnly={completePlaces} onChange={handleChange} onBlur={handleBlur} error={errors.nickname} hint={"한글·영문·숫자 " + SIGNUP_LIMITS.NICKNAME + "자 이내"} />
               </div>
               <div className={styles.consent}>
-                <CheckItem checked={locationConsent} title="위치 정보 이용에 동의합니다. (필수)" description="동선에 맞는 날씨와 옷차림을 안내하는 데 사용합니다." onChange={checked => { setLocationConsent(checked); setErrors(previous => ({ ...previous, locationConsent: "" })); }} />
+                <CheckItem checked={locationConsent} required title="위치 정보 이용에 동의합니다." description="동선에 맞는 날씨와 옷차림을 안내하는 데 사용합니다." onChange={checked => { setLocationConsent(checked); setErrors(previous => ({ ...previous, locationConsent: "" })); }} />
                 {errors.locationConsent && <p className={styles.error} role="alert">{errors.locationConsent}</p>}
               </div>
             </fieldset>
