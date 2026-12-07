@@ -1,23 +1,29 @@
 import api from "@/api/client";
 
-// 착용 기록 목록. 서버는 { items, page, size, total } 한 쪽씩 준다(size 최대 50).
-export async function getWearRecords(from, to, signal, { page = 1, size = 50 } = {}) {
-  return await api.get("/api/wear-records", {
-    baseURL: "",
-    params: { from, to, page, size },
-    signal,
-  });
+// 착용 기록 목록. 서버는 최근 3개월을 최신순으로 최대 100건 준다(from·to·page·size는 받지 않음).
+// 응답: { success, data, error }. data는 기록 배열이고, 기록이 없으면 0이다.
+export async function getWearRecordList(signal) {
+  const response = await api.get("/api/wear-records", { baseURL: "", signal });
+  return Array.isArray(response?.data) ? response.data : [];
 }
 
-// 기간 안의 착용 기록을 모든 쪽에서 모아 배열로 돌려준다. 필터를 화면에서 걸기 때문에 전부 필요하다.
+// 오늘 착용 기록. 없으면 서버가 본문 없이 200을 줘서 null로 돌려준다.
+export async function getTodayWearRecord(signal) {
+  const record = await api.get("/api/wear-records/today", { baseURL: "", signal });
+  return record && typeof record === "object" ? record : null;
+}
+
+// 오늘 입은 옷을 직접 골라 기록한다. 하루 1개이고 피드백 전이면 덮어쓴다.
+// body: { clothesIds, situation, innerTopLevel, innerBottomLevel }. 응답: { wearRecordId, wornDate }
+export async function createWearRecord(body) {
+  return api.post("/api/wear-records", body, { baseURL: "" });
+}
+
+// from~to(YYYY-MM-DD, 둘 다 포함) 안의 착용 기록. 날짜 거르기는 화면에서 한다.
 export async function getAllWearRecords(from, to, signal) {
-  const size = 50;
-  const records = [];
-  for (let page = 1; ; page += 1) {
-    const response = await getWearRecords(from, to, signal, { page, size });
-    const items = Array.isArray(response?.items) ? response.items : [];
-    records.push(...items);
-    const total = Number(response?.total ?? 0);
-    if (items.length < size || records.length >= total) return records;
-  }
+  const records = await getWearRecordList(signal);
+  return records.filter((record) => {
+    const date = String(record?.wornDate ?? "");
+    return (!from || date >= from) && (!to || date <= to);
+  });
 }

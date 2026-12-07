@@ -39,7 +39,7 @@ export const CLOTHES_CATEGORIES = {
   [CLOTHES_CATEGORY.ONE_PIECE]: { label: "원피스/세트", types: ["원피스/드레스", "점프수트"] },
   [CLOTHES_CATEGORY.SHOES]: { label: "신발", types: ["스니커즈/운동화", "구두/로퍼", "부츠", "샌들/슬리퍼"] },
   [CLOTHES_CATEGORY.SOCKS]: { label: "양말/레그웨어", types: ["양말", "스타킹/타이즈"] },
-  [CLOTHES_CATEGORY.ACCESSORY]: { label: "액세서리", listLabel: "소품", types: ["모자", "머플러/스카프", "벨트", "안경/선글라스", "시계/주얼리", "장갑"] },
+  [CLOTHES_CATEGORY.ACCESSORY]: { label: "액세서리", types: ["모자", "머플러/스카프", "벨트", "안경/선글라스", "시계/주얼리", "장갑"] },
   [CLOTHES_CATEGORY.CARRY_ITEM]: { label: "소지품", types: [] },
 };
 
