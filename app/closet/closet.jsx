@@ -9,7 +9,7 @@ import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
-import { cloToLevel } from "@/utils/warmth";
+import { cloToLevel, isPartialWarmth, winterItemLabel } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
 
 const { CARRY_ITEM } = CLOTHES_CATEGORY;
@@ -104,6 +104,13 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
     router.push(`/closet/${item.clothesId}`);
   }
 
+  // 카드 어디를 눌러도 수정으로 간다. 더보기(…) 메뉴와 그 안의 버튼, 사진 버튼은 각자 처리한다.
+  // 키보드는 사진 버튼으로 같은 동작을 할 수 있다.
+  function openFromCard(event) {
+    if (event.target.closest("button, a") || menuRef.current?.contains(event.target)) return;
+    openClothesDetail();
+  }
+
   async function toggleStorageStatus() {
     if (savingStatus) return;
     const storageStatus = isStored ? STORAGE_STATUS.AVAILABLE : STORAGE_STATUS.STORED;
@@ -122,12 +129,12 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
 
   return (
     <li className="min-w-0">
-      <article>
+      <article onClick={openFromCard} className="cursor-pointer">
         <Button
           variant="text"
           onClick={openClothesDetail}
           aria-label={`${item.name} 수정하기`}
-          className="relative grid! aspect-[5/4] h-auto! w-full place-items-center overflow-hidden rounded-xl! p-0!"
+          className="relative grid! aspect-5/4 h-auto! w-full place-items-center overflow-hidden rounded-xl! p-0!"
         >
           <ClothesThumbnail imageUrl={item.imageUrl} name={item.name} />
           {isStored && (
@@ -135,7 +142,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           )}
         </Button>
         <div className="mt-2 flex items-center justify-between gap-2">
-          <h2 className="min-w-0 font-bold leading-5">{item.name}</h2>
+          <h2 className="min-w-0 font-bold leading-5 tracking-tight">{item.name}</h2>
           <div ref={menuRef} className="relative shrink-0">
             <Button
               ref={buttonRef}
@@ -158,7 +165,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
                 id={menuId}
                 role="group"
                 aria-label={`${item.name} 관리`}
-                className="absolute top-full right-0 z-20 mt-1 w-50 max-w-[calc(100vw-2.5rem)] divide-y divide-line-2 overflow-hidden rounded-[10px] border border-border bg-white shadow-[0_8px_24px_rgba(26,28,31,0.12)]"
+                className="absolute top-full right-0 z-20 mt-1 w-50 max-w-[calc(100vw-2.5rem)] divide-y overflow-hidden rounded-[10px] border border-border bg-white shadow-[0_8px_24px_rgba(26,28,31,0.12)]"
               >
                 <Button
                   variant="text"
@@ -183,7 +190,25 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
         </div>
         <div className="mt-0.5 flex flex-col items-start gap-1 text-xs text-sub">
           <p>{getCategoryLabel(item.category)}</p>
-          {showsWarmth && <WarmthBar level={cloToLevel(item.clo)} />}
+          {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다(값이 없으면 빈 줄). */}
+          <div className="flex h-5 items-center">
+            {showsWarmth && !isPartialWarmth(item.category) && <WarmthBar level={cloToLevel(item.clo)} />}
+            {isPartialWarmth(item.category) && item.winterItem != null && (
+              <span className="inline-flex h-5 items-center gap-1 rounded-[5px] bg-bg-2 px-1.5 text-ink">
+                {item.winterItem && (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                    strokeLinecap="round" strokeLinejoin="round" className="size-3 shrink-0 text-sub">
+                    {/* 눈 결정: 가지 달린 축 하나를 60°씩 돌려 세 번 그린다. */}
+                    {[0, 60, -60].map((angle) => (
+                      <path key={angle} transform={`rotate(${angle} 12 12)`}
+                        d="M12 2.5v19M9.8 4.3 12 6.5l2.2-2.2M9.8 19.7l2.2-2.2 2.2 2.2" />
+                    ))}
+                  </svg>
+                )}
+                {winterItemLabel(item.winterItem)}
+              </span>
+            )}
+          </div>
           <p className="flex items-center gap-1">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="size-3 shrink-0">
               <path d="M12.5 6.5c0 3.2-4.5 7-4.5 7s-4.5-3.8-4.5-7a4.5 4.5 0 1 1 9 0Z" />
