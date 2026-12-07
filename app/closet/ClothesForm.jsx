@@ -41,7 +41,7 @@ const LAYERABLE_OPTIONS = [
   { value: false, label: "단독으로 입음" },
   { value: true, label: "겹쳐 입기 가능" },
 ];
-// 소품·양말·신발은 clo가 작아 따뜻한 정도 막대 대신 방한용 여부를 고른다.
+// 액세서리·양말·신발은 clo가 작아 따뜻한 정도 막대 대신 방한용 여부를 고른다.
 const WINTER_ITEM_OPTIONS = [
   { value: false, label: "일반" },
   { value: true, label: "방한용" },
