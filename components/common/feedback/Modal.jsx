@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 function useHydrated() {
@@ -17,12 +17,13 @@ export default function Modal({ open, title, onClose, children, footer, embedded
   const titleId = useId();
   const dialogRef = useRef(null);
   const hydrated = useHydrated();
+  const closeOnEscape = useEffectEvent(() => onClose?.());
 
   useEffect(() => {
-    if (!open || embedded) return undefined;
+    if (!open || embedded || !hydrated) return undefined;
 
     const onKey = (event) => {
-      if (event.key === "Escape") onClose?.();
+      if (event.key === "Escape") closeOnEscape();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -33,7 +34,7 @@ export default function Modal({ open, title, onClose, children, footer, embedded
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose, embedded]);
+  }, [open, embedded, hydrated]);
 
   if (!open || (!embedded && !hydrated)) return null;
 
