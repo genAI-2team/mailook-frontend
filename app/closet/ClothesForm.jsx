@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker,
 } from "@/components/common";
-import { cloToLevel, isPartialWarmth, levelToClo } from "@/utils/warmth";
+import { cloToLevel, hasWinterChoice, isPartialWarmth, levelToClo, partialWarmthChanges } from "@/utils/warmth";
 import {
   CLOTHES_CATEGORIES,
   CLOTHES_CATEGORY,
@@ -325,21 +325,32 @@ export default function ClothesForm({
     const upper = isUpperBodyCategory(category);
     editedFields.current.add("category");
     editedFields.current.add("subType");
-    setForm((previous) => ({
-      ...previous,
-      category,
-      subType: category === CLOTHES_CATEGORY.CARRY_ITEM ? "" : (types[0] ?? ""),
-      neckCover: upper ? previous.neckCover : false,
-      layerable: upper ? previous.layerable : false,
-    }));
+    setForm((previous) => {
+      const subType = category === CLOTHES_CATEGORY.CARRY_ITEM ? "" : (types[0] ?? "");
+      return {
+        ...previous,
+        category,
+        subType,
+        neckCover: upper ? previous.neckCover : false,
+        layerable: upper ? previous.layerable : false,
+        // 양말·신발·액세서리로 바꾸면 보온값도 새 종류의 기준값으로 맞춘다.
+        ...partialWarmthChanges(category, subType, previous.winterItem),
+      };
+    });
   }
 
   function changeSubType(value) {
-    updateFields({ subType: value === CUSTOM_SUB_TYPE ? "" : value });
+    const subType = value === CUSTOM_SUB_TYPE ? "" : value;
+    updateFields({ subType, ...partialWarmthChanges(form.category, subType, form.winterItem) });
   }
 
   function changeWarmth(warmth) {
     updateFields({ warmth, clo: Number(levelToClo(warmth).toFixed(2)) });
+  }
+
+  // 양말·신발·액세서리는 방한용/일반을 바꾸면 보온값(clo)도 그 기준값으로 바꾼다.
+  function changeWinterItem(winterItem) {
+    updateFields(partialWarmthChanges(form.category, form.subType, winterItem));
   }
 
   function toggleOccasion(occasion) {
@@ -601,16 +612,16 @@ export default function ClothesForm({
 
         {!isCarryItem && (
           <>
-            {isPartialWarmth(form.category) ? (
+            {isPartialWarmth(form.category) ? (hasWinterChoice(form.subType) && (
               <div className="py-2">
                 <p className="mb-1.5 text-[13px] font-medium">보온</p>
                 <Segmented label="보온" options={WINTER_ITEM_OPTIONS} value={form.winterItem}
-                  onChange={(winterItem) => updateFields({ winterItem })} />
+                  onChange={changeWinterItem} />
                 <p className="mt-1.5 text-xs text-sub">
                   액세서리 · 양말 · 신발은 두께 대신 방한용인지로 구분해요. 장갑·울 머플러·털 부츠처럼 추위를 막는 거라면 방한용이에요.
                 </p>
               </div>
-            ) : (
+            )) : (
               <WarmthPicker value={form.warmth} onChange={changeWarmth} hint={text.warmthHint} />
             )}
             <div className="grid gap-4 sm:grid-cols-2">
