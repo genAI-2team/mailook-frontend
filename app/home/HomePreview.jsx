@@ -1,17 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Chip, Toggle, Tag, WarmthBar } from "@/components/common";
+import { Button, Chip, Toggle, Tag } from "@/components/common";
 import s from "./Home.module.css";
+import RecommendationPanel from "./RecommendationPanel";
+import TodayRouteModal from "./TodayRouteModal";
+import useHomePlaces from "./useHomePlaces";
+import useHomeWeather from "./useHomeWeather";
+import { placeWeather, skyLabel, weatherNumber } from "./weatherDisplay";
+import { getUserSetting, updateUnwell } from "@/api/userSetting";
 
 
-// 테스트를 위해 임시로 만든 코드
-const WEATHER = ["맑음", "해 조금 구름 많음", "구름", "비", "눈"];
-const ICONS = ["①", "②", "③", "④", "⑤"];
-const PLACES = [{ name: "{1장소}", address: "{1주소}" }, { name: "{2장소}", address: "{2주소}" }];
 
 // 추천에 필요한 '상황'
-const SITUATIONS = ["실내 위주", "야외 활동", "이동 많음", "격식 있는 자리"];
+const SITUATIONS = [
+  { label: "실내 위주", code: "INDOOR" },
+  { label: "야외 활동", code: "OUTDOOR" },
+  { label: "이동 많음", code: "MOVING" },
+  { label: "격식 있는 자리", code: "FORMAL" },
+];
 
 // 핏 확인하기
 function DraftButton({ children, variant = "secondary", onClick }) {
@@ -24,12 +31,17 @@ function LocationIcon() {
 }
 
 
-function WeatherCard({ index, value }) {
+function WeatherCard({ index, places, moments, status }) {
+  const place = places[index];
+  const name = place?.name || (index === 0 ? "집 미등록" : "오늘 목적지 없음");
+  const otherName = (places[index + 1] || places[0])?.name || (index === 0 ? "오늘 목적지 없음" : "집 미등록");
+  const time = (index === 0 ? place?.departTime : place?.leaveTime || place?.arriveTime)?.slice(0, 5) || "시간 미설정";
+  const weather = placeWeather(moments, place?.placeId, time);
   return <div className={s.weatherCard}><div>
-    <div className={s.weatherHeading}><span className={s.badge}>{"{최저/최고 체감}"}</span><span>{index ? "{19:00}" : "{07:30}"} · {PLACES[index].name} → {PLACES[1 - index].name}</span></div>
-    <p className={s.location}><LocationIcon />{PLACES[index].name} 근처 · {PLACES[index].address}</p>
-    <p className={s.detail}>{`{${WEATHER[value]}}`} · 기온 {index ? "{8}" : "{4}"}° · 풍속 {index ? "{3}" : "{7}"}m/s</p>
-  </div><div className={s.temperature}><span role="img" aria-label={WEATHER[value]}>{ICONS[value]}</span><strong>체감 {"{숫자}"}°</strong></div></div>;
+    <div className={s.weatherHeading}><span className={s.badge}>{index === 0 ? "출발 예보" : "귀가 예보"}</span><span>{weather?.time || time} · {name} → {otherName}</span></div>
+    <p className={s.location}><LocationIcon />{name}{place && " 근처"} · {place?.address || "주소 정보 없음"}</p>
+    <p className={s.detail}>{status === "loading" ? "날씨 불러오는 중…" : skyLabel(weather)} · 기온 {weatherNumber(weather?.temperature)}° · 풍속 {weatherNumber(weather?.windSpeed)}m/s</p>
+  </div><div className={s.temperature}><strong>체감 {weatherNumber(weather?.feelsLike)}°</strong></div></div>;
 }
 
 
@@ -37,11 +49,53 @@ function WeatherCard({ index, value }) {
 
 export default function HomePreview({ dateLabel, dateTime }) {
   const router = useRouter();
-  const [left, setLeft] = useState(0);
-  const [right, setRight] = useState(2);
-  const [situation, setSituation] = useState("실내 위주");
+  const [situation, setSituation] = useState(null);
   const [unwell, setUnwell] = useState(false);
-  const [showTestWindow, setShowTestWindow] = useState(false);
+  const [unwellRequest, setUnwellRequest] = useState({ status: "loading", message: "" });
+  const [unwellLoadAttempt, setUnwellLoadAttempt] = useState(0);
+  const [routeModalOpen, setRouteModalOpen] = useState(false);
+  const [todayPlaceIds, setTodayPlaceIds] = useState(undefined);
+  const [recommendationRevision, setRecommendationRevision] = useState(0);
+  const [routeRequest, setRouteRequest] = useState({ pending: false, message: "" });
+  const { home, destinations, error: placesError } = useHomePlaces(todayPlaceIds, recommendationRevision, dateTime);
+  const routePlaces = [home, ...destinations];
+  const weather = useHomeWeather(dateTime, recommendationRevision, destinations.map((place) => place.placeId));
+
+  useEffect(() => {
+    let active = true;
+    getUserSetting()
+      .then((setting) => {
+        if (!active) return;
+        if (!setting) {
+          setUnwellRequest({ status: "error", message: "기본 설정을 찾지 못했어요. 내 성향에서 설정을 확인해 주세요." });
+          return;
+        }
+        setUnwell(Boolean(setting.unwell));
+        setUnwellRequest({ status: "ready", message: "" });
+      })
+      .catch(() => {
+        if (active) setUnwellRequest({ status: "error", message: "몸 상태를 불러오지 못했어요. 다시 시도해 주세요." });
+      });
+    return () => { active = false; };
+  }, [unwellLoadAttempt]);
+
+  async function handleUnwellChange(nextUnwell) {
+    if (unwellRequest.status !== "ready") return;
+    const previousUnwell = unwell;
+    setUnwell(nextUnwell);
+    setUnwellRequest({ status: "saving", message: "" });
+    try {
+      const setting = await updateUnwell({ unwell: nextUnwell, unwellAskedOn: dateTime });
+      setUnwell(setting.unwell);
+      setUnwellRequest({ status: "ready", message: "" });
+    } catch {
+      setUnwell(previousUnwell);
+      setUnwellRequest({ status: "ready", message: "몸 상태를 저장하지 못했어요. 다시 시도해 주세요." });
+    }
+  }
+
+  const unwellNotice = unwellRequest.status === "loading" ? "몸 상태를 불러오고 있어요."
+    : unwellRequest.status === "saving" ? "몸 상태를 저장하고 있어요." : unwellRequest.message;
 
 
   return <main className={s.main}>
@@ -49,35 +103,38 @@ export default function HomePreview({ dateLabel, dateTime }) {
     <section className={s.header} aria-labelledby="today-outfit-title"><div>
       <time dateTime={dateTime} className={s.date}>{dateLabel}</time>
       <div className={s.titleRow}><h1 id="today-outfit-title">오늘의 옷차림</h1>
-        {[{ label: "TEXT-L", value: left, change: setLeft }, { label: "TEXT-R", value: right, change: setRight }].map((group) => <div role="group" aria-label={`${group.label} 날씨 테스트`} className={s.testGroup} key={group.label}><strong>{group.label}</strong>{WEATHER.map((label, index) => <Button key={label} size="sm" variant="secondary" aria-pressed={group.value === index} onClick={() => group.change(index)}>{index + 1} {label}</Button>)}{group.label === "TEXT-L" && <><label htmlFor="test-window-toggle">Test</label><button id="test-window-toggle" type="button" role="switch" aria-label="Test" aria-checked={showTestWindow} onClick={() => setShowTestWindow((previous) => !previous)} className={s.toggle}><span aria-hidden="true" /></button></>}</div>)}
       </div></div><div className={s.feedback}><span>입고 나갔다 왔다면</span><DraftButton variant="primary" onClick={() => router.push("/feedback")}>피드백 남기기</DraftButton></div>
     </section>
 
 
-    <div className={s.weatherScroll}><section className={s.weatherRow} aria-label="날씨 정보"><WeatherCard index={0} value={left} /><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard index={1} value={right} /><div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}><Tag>{"{바람 강함}"}</Tag><Tag>{"{일교차 큼}"}</Tag></div><DraftButton variant="text">오늘 동선 바꾸기</DraftButton></div></section></div>
+    <div className={s.weatherScroll}><section className={s.weatherRow} aria-label="날씨 정보">{routePlaces.map((place, index) => <div className={s.weatherStop} key={place?.placeId || "home"}>{index > 0 && <span aria-hidden="true" className={s.arrow}>→</span>}<WeatherCard index={index} places={routePlaces} moments={weather.moments} status={weather.status} /></div>)}<div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}><Tag>{"{바람 강함}"}</Tag><Tag>{"{일교차 큼}"}</Tag></div><DraftButton variant="text" onClick={() => { if (!routeRequest.pending) setRouteModalOpen(true); }}>오늘 동선 바꾸기</DraftButton></div></section></div>
     <div className={s.route}><strong>{"{위치 및 동선}"}</strong><span>· 시점마다 날씨를 보고, 가장 추운 때와 가장 따뜻한 때를 위에 보여줘요</span></div>
-    {showTestWindow && <aside className={s.seasonNotice} aria-labelledby="season-notice-title">
-      <svg className={s.seasonNoticeIcon} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B8561C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-        <path d="M12 9v4m0 4h.01" />
-      </svg>
-      <div className={s.seasonNoticeContent}>
-        <h2 id="season-notice-title" className={s.seasonNoticeTitle}>환절기 알림 · 주간 예보 기준</h2>
-        <p>다음 주 화요일부터 아침 체감이 0° 아래로 내려가요. <strong>창고 리빙박스</strong>에 보관 중인 <strong>롱패딩</strong>을 이번 주말에 꺼내두세요.</p>
-      </div>
-      <div className={s.seasonNoticeActions}>
-        <DraftButton>다시 시도</DraftButton>
-      </div>
-    </aside>}
-    <div className={s.columns}><section aria-labelledby="recommendation-title">
-      <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><DraftButton variant="text">핏 확인하기</DraftButton></div>
-      <div className={s.clothes}>{[8, 5, 5, 2].map((level, index) => <div key={index}><div className={s.photo}>사진</div><p className={s.category}>{"{옷 구분}"}</p><h3>{"{옷 이름}"}</h3><div className={s.warmth}><WarmthBar level={level} /></div><p className={s.storage}>{"{옷장 위치}"}</p><div className={s.change}><DraftButton>바꾸기</DraftButton></div></div>)}</div>
-      <div className={s.reason}><h3>추천 이유</h3><p>{"{LLM 추천 사유}"}</p></div>
-      <div className={s.actions}><p>다른 옷을 입으셨나요? → <DraftButton variant="text" onClick={() => router.push("/wear/new")}>직접 기록하기</DraftButton></p><div><DraftButton>다른 조합 보기</DraftButton><DraftButton variant="outline">이걸로 입을게요</DraftButton></div></div>
-    </section><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
-      <div className={s.chips}>{SITUATIONS.map((item) => <Chip key={item} selected={situation === item} showCheck onClick={() => setSituation((previous) => previous === item ? null : item)}>{item}</Chip>)}</div>
+    {weather.status === "error" && <p className={s.note} role="alert">날씨를 불러오지 못했어요. <Button variant="text" onClick={weather.retry}>다시 시도</Button></p>}
+    {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
+    {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
+    {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
+    <div className={s.columns}><RecommendationPanel key={recommendationRevision} todayPlaceIds={todayPlaceIds} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} /><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
+      <div className={s.chips}>{SITUATIONS.map(({ label, code }) => <Chip key={code} selected={situation === code} showCheck onClick={() => setSituation((previous) => previous === code ? null : code)}>{label}</Chip>)}</div>
       <p className={s.note}>기본값은 오늘 가는 장소의 실내/야외 설정으로 정해요.</p>
-      <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={setUnwell} /></div>
-    </section><section className={s.bring} aria-labelledby="bring-title"><h2 id="bring-title">챙겨 가면 좋아요</h2>{[0, 1].map((item) => <div className={s.bringItem} key={item}><div><h3>{"{물품 이름}"}</h3><span>{"{옷장 위치}"}</span></div><p>{"{추천 사유}"}</p></div>)}</section></div></div>
+      <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={handleUnwellChange} disabled={unwellRequest.status !== "ready"} />
+        {unwellNotice && <p className={s.note} role={unwellRequest.message ? "alert" : "status"}>{unwellNotice}</p>}
+        {unwellRequest.status === "error" && <Button variant="text" onClick={() => {
+          setUnwellRequest({ status: "loading", message: "" });
+          setUnwellLoadAttempt((attempt) => attempt + 1);
+        }}>몸 상태 다시 불러오기</Button>}
+      </div>
+    </section></div></div>
+    {routeModalOpen && <TodayRouteModal todayPlaceIds={todayPlaceIds} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} onClose={() => setRouteModalOpen(false)} onRecommended={async (ids, recommendationRequest) => {
+      setRouteModalOpen(false);
+      setRouteRequest({ pending: true, message: "" });
+      try {
+        await recommendationRequest;
+        setTodayPlaceIds(ids);
+        setRecommendationRevision((value) => value + 1);
+        setRouteRequest({ pending: false, message: "" });
+      } catch (error) {
+        setRouteRequest({ pending: false, message: error.response?.data?.message || "추천을 만들지 못했어요. 다시 시도해 주세요." });
+      }
+    }} />}
   </main>;
 }
