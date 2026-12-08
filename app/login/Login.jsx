@@ -171,8 +171,7 @@ export default function Login() {
       <section className={styles.loginPanel} aria-labelledby="login-title">
         <div className={styles.loginBox}>
           <h2 id="login-title">
-            <Image src="/logo.svg" alt="mAILOOK" width={507} height={87} className={styles.logo} />
-            <span>로그인</span>
+            <Image src="/logo.svg" alt="mAILOOK 로그인" width={507} height={87} className={styles.logo} />
           </h2>
           {isRestoring && <p role="status">로그인 상태를 확인하고 있습니다…</p>}
           {authError && <div role="alert" className={styles.error}>
@@ -221,7 +220,7 @@ export default function Login() {
               {errors.password && <p id="password-error" className={styles.error} role="alert">{errors.password}</p>}
             </div>
             {/* 안내 문구가 있을 때만 보여 준다. 요청 중에는 버튼을 막고 '로그인 중…'을 표시한다. */}
-            {message && <p className={styles.error} role="alert">{message}</p>}
+            {message && <p className={styles.message} role="alert">{message}</p>}
             <button type="button" className={styles.primary} disabled={busy || isRestoring} onClick={handleLogin}>{isRestoring ? "로그인 확인 중…" : busy ? "로그인 중…" : "로그인"}</button>
             <div className={styles.divider}><span>처음이신가요?</span></div>
             {/* 새 계정 만들기를 누르면 /signup의 회원가입 화면으로 이동한다. */}

@@ -5,6 +5,7 @@ export { default as BottomTab } from "./layout/BottomTab";
 
 // 누르거나 하나만 고르는 컨트롤.
 export { default as Button } from "./control/Button";
+export { default as BackLink } from "./control/BackLink";
 export { default as Chip } from "./control/Chip";
 export { default as Toggle } from "./control/Toggle";
 export { default as CheckItem } from "./control/CheckItem";
@@ -31,5 +32,6 @@ export { default as Loading } from "./feedback/Loading";
 
 // 읽기만 하는 표시. WarmthBar는 옷의 따뜻함을 보여 주기만 한다.
 export { default as WarmthBar } from "./display/WarmthBar";
+export { default as WinterTag } from "./display/WinterTag";
 export { default as StatusBadge } from "./display/StatusBadge";
 export { default as Tag } from "./display/Tag";

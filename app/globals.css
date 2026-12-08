@@ -1,4 +1,10 @@
-@import "tailwindcss";
+/* 클래스를 찾을 폴더를 app/, components/로 한정한다.
+   자동 탐색이면 Tailwind가 프로젝트 루트 전체를 의존성으로 걸어서,
+   개발 서버가 .next/dev/logs에 로그를 쓸 때마다 CSS를 다시 만들고
+   그 사이 새로고침한 페이지가 버전 불일치로 다시 새로고침되는 반복이 생긴다. */
+@import "tailwindcss" source(none);
+@source ".";
+@source "../components";
 
 @theme {
   --font-sans: var(--font-pretendard), "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;

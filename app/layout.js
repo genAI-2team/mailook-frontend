@@ -20,7 +20,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko" className={`${pretendard.variable} h-full`}>
+    <html lang="ko" className={`${pretendard.variable} h-full`} suppressHydrationWarning>
       <body className={`${pretendard.className} flex min-h-full flex-col antialiased`}>
         <ToastProvider>
           {/* 변경 전: Provider가 Suspense 밖에 있고, 대기 화면에서도 children을 렌더링했다.

@@ -6,24 +6,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { Button, Input, Segmented, Chip, EmptyState } from "@/components/common";
+import { BackLink, Button, Chip, EmptyState, Input, Segmented } from "@/components/common";
 import { PLACE_TYPE, PLACE_ENVIRONMENT, PLACE_DAYS, PLACE_ENVIRONMENTS, PLACE_INDOOR_TEMPS } from "@/constants";
 import { useAuth } from "@/app/context/AuthContext";
 import { getMyPlaces, saveMyPlace, deleteMyPlace } from "@/api/placeEditor";
 import { searchPlaceAddresses } from "../place-form.mjs";
+import PlaceIcon from "../PlaceIcon";
 import styles from "./pupdate.module.css";
 import PlaceTimeInput from "../PlaceTimeInput";
 
 const blank = () => ({ name: "", address: "", latitude: null, longitude: null, days: [],
   departTime: "", arriveTime: "", leaveTime: "", environment: "", indoorTemp: "" });
 const errorMessage = (error) => error.response?.data?.message || error.message || "요청에 실패했습니다.";
-
-function PlaceIcon({ home = false }) {
-  return <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-    {home ? <><path d="m3 10 9-7 9 7v10H3Z" /><path d="M9 20v-7h6v7" /></>
-      : <><rect x="3" y="7" width="18" height="14" rx="2" /><path d="M8 7V3h8v4M3 12h18M10 12v3h4v-3" /></>}
-  </svg>;
-}
 
 export default function PlaceUpdate() {
   // 1. 공통 로그인 정보를 받는다. 계정이 바뀌면 key를 바꿔 이전 회원의 화면 상태를 폐기한다.
@@ -216,7 +210,7 @@ function Editor({ user, isRestoring }) {
   // 9. 같은 화면에서 HOME/활동 장소를 구분한다. HOME은 삭제 버튼 대신 안내문을 표시한다.
   return <main className={styles.page} data-screen-id="placeUpdate" lang="ko">
     <header className={styles.heading}>
-      <Button href="/profile" variant="text" size="sm">‹ 내 성향</Button>
+      <BackLink href="/profile">내 성향</BackLink>
       <h1>장소 · 일정 설정</h1>
       <p className={styles.help}>활동 장소마다 가는 요일과 시간을 정하면, 그날 들르는 곳을 시간 순서대로 이어 동선과 날씨를 계산해요.</p>
     </header>

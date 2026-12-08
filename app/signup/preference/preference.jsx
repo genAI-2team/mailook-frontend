@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Chip, Footer, Header, formatDegree } from "@/components/common";
+import { getPreference } from "@/api/preference";
 import { createUserSetting, getUserSetting } from "@/api/userSetting";
-import { SENSITIVITY, WARMTH_STYLE } from "@/constants";
+import { useSummarizingPoll } from "@/app/lib/preferenceSummary";
+import { INNER_OWNERSHIP, SENSITIVITY, WARMTH_STYLE } from "@/constants";
 
 const COLD_OFFSET = {
   [SENSITIVITY.LESS]: -4,
@@ -43,8 +45,13 @@ export default function Preference({ variant = "signup" }) {
     warmthStyle: WARMTH_STYLE.ANY,
     coldSensitivity: SENSITIVITY.NORMAL,
     heatSensitivity: SENSITIVITY.NORMAL,
+    innerTop: INNER_OWNERSHIP.NONE,
+    innerBottom: INNER_OWNERSHIP.NONE,
   });
   const [busy, setBusy] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const [summaryAt, setSummaryAt] = useState(null);
+  const [learned, setLearned] = useState(null);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -56,6 +63,8 @@ export default function Preference({ variant = "signup" }) {
           warmthStyle: saved.warmthStyle,
           coldSensitivity: saved.coldSensitivity,
           heatSensitivity: saved.heatSensitivity,
+          innerTop: saved.innerTop || INNER_OWNERSHIP.NONE,
+          innerBottom: saved.innerBottom || INNER_OWNERSHIP.NONE,
         });
       } catch {
         // 가입 중에는 아직 로그인 전이거나 줄이 없을 수 있다.
@@ -63,6 +72,36 @@ export default function Preference({ variant = "signup" }) {
     };
     load();
   }, []);
+
+  useEffect(() => {
+    if (isSignup) return;
+    const loadPreference = async () => {
+      try {
+        const preference = await getPreference();
+        setSummaryAt(preference?.summarizedAt ?? null);
+        setSummarizing(Boolean(preference?.summarizing));
+      } catch {
+        // 성향 줄이 없으면 요약 중 표시는 하지 않는다.
+      }
+    };
+    loadPreference();
+  }, [isSignup]);
+
+  useSummarizingPoll(!isSignup && summarizing, summaryAt, (preference) => {
+    setLearned({ cold: preference.coldOffset, heat: preference.heatOffset });
+    setSummaryAt(preference?.summarizedAt ?? null);
+    setSummarizing(false);
+    setMessage("");
+  }, () => {
+    setSummarizing(false);
+    setMessage("");
+  });
+
+  function choose(key, value) {
+    if (summarizing) return;
+    setLearned(null);
+    setSetting((current) => ({ ...current, [key]: value }));
+  }
 
   async function handleComplete() {
     if (busy) return;
@@ -72,14 +111,25 @@ export default function Preference({ variant = "signup" }) {
       await createUserSetting(setting);
       router.push("/");
     } catch (error) {
+      if (error.response?.status === 409) {
+        try {
+          const preference = await getPreference();
+          setSummaryAt(preference?.summarizedAt ?? null);
+        } catch {
+          // 기준 시각을 못 읽으면 이미 받아 둔 값으로 기다린다.
+        }
+        setSummarizing(true);
+        setMessage("성향을 정리하고 있어요");
+        return;
+      }
       setMessage(errorMessage(error));
     } finally {
       setBusy(false);
     }
   }
 
-  const cold = COLD_OFFSET[setting.coldSensitivity];
-  const heat = HEAT_OFFSET[setting.heatSensitivity];
+  const cold = learned ? learned.cold : COLD_OFFSET[setting.coldSensitivity];
+  const heat = learned ? learned.heat : HEAT_OFFSET[setting.heatSensitivity];
 
   return (
     <div className={isSignup ? "flex min-h-screen flex-col bg-bg-2" : "flex flex-1 flex-col bg-bg-2"}>
@@ -110,29 +160,48 @@ export default function Preference({ variant = "signup" }) {
               <div className="flex flex-col gap-2">
                 <span className="text-base font-bold text-ink">남들보다 추위를 타는 편인가요?</span>
                 <div role="group" aria-label="남들보다 추위를 타는 편인가요?" className="flex flex-wrap gap-2">
-                  <Chip selected={setting.coldSensitivity === SENSITIVITY.LESS} onClick={() => setSetting((current) => ({ ...current, coldSensitivity: SENSITIVITY.LESS }))}>덜 타요</Chip>
-                  <Chip selected={setting.coldSensitivity === SENSITIVITY.NORMAL} onClick={() => setSetting((current) => ({ ...current, coldSensitivity: SENSITIVITY.NORMAL }))}>비슷해요</Chip>
-                  <Chip selected={setting.coldSensitivity === SENSITIVITY.MORE} onClick={() => setSetting((current) => ({ ...current, coldSensitivity: SENSITIVITY.MORE }))}>더 타요</Chip>
+                  <Chip selected={setting.coldSensitivity === SENSITIVITY.LESS} onClick={() => choose("coldSensitivity", SENSITIVITY.LESS)}>덜 타요</Chip>
+                  <Chip selected={setting.coldSensitivity === SENSITIVITY.NORMAL} onClick={() => choose("coldSensitivity", SENSITIVITY.NORMAL)}>비슷해요</Chip>
+                  <Chip selected={setting.coldSensitivity === SENSITIVITY.MORE} onClick={() => choose("coldSensitivity", SENSITIVITY.MORE)}>더 타요</Chip>
                 </div>
                 <span className="text-sm text-sub">추운 날 추천에 참고해요.</span>
               </div>
               <div className="flex flex-col gap-2">
                 <span className="text-base font-bold text-ink">남들보다 더위를 타는 편인가요?</span>
                 <div role="group" aria-label="남들보다 더위를 타는 편인가요?" className="flex flex-wrap gap-2">
-                  <Chip selected={setting.heatSensitivity === SENSITIVITY.LESS} onClick={() => setSetting((current) => ({ ...current, heatSensitivity: SENSITIVITY.LESS }))}>덜 타요</Chip>
-                  <Chip selected={setting.heatSensitivity === SENSITIVITY.NORMAL} onClick={() => setSetting((current) => ({ ...current, heatSensitivity: SENSITIVITY.NORMAL }))}>비슷해요</Chip>
-                  <Chip selected={setting.heatSensitivity === SENSITIVITY.MORE} onClick={() => setSetting((current) => ({ ...current, heatSensitivity: SENSITIVITY.MORE }))}>더 타요</Chip>
+                  <Chip selected={setting.heatSensitivity === SENSITIVITY.LESS} onClick={() => choose("heatSensitivity", SENSITIVITY.LESS)}>덜 타요</Chip>
+                  <Chip selected={setting.heatSensitivity === SENSITIVITY.NORMAL} onClick={() => choose("heatSensitivity", SENSITIVITY.NORMAL)}>비슷해요</Chip>
+                  <Chip selected={setting.heatSensitivity === SENSITIVITY.MORE} onClick={() => choose("heatSensitivity", SENSITIVITY.MORE)}>더 타요</Chip>
                 </div>
                 <span className="text-sm text-sub">더운 날 추천에 참고해요.</span>
               </div>
               <div className="flex flex-col gap-2">
                 <span className="text-base font-bold text-ink">보온은 어떻게 챙기는 편인가요?</span>
                 <div role="group" aria-label="보온은 어떻게 챙기는 편인가요?" className="flex flex-wrap gap-2">
-                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.INNER_LAYER} onClick={() => setSetting((current) => ({ ...current, warmthStyle: WARMTH_STYLE.INNER_LAYER }))}>안에 껴입는 편</Chip>
-                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.OUTER_LAYER} onClick={() => setSetting((current) => ({ ...current, warmthStyle: WARMTH_STYLE.OUTER_LAYER }))}>겉옷을 두껍게</Chip>
-                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.ANY} onClick={() => setSetting((current) => ({ ...current, warmthStyle: WARMTH_STYLE.ANY }))}>상관없음</Chip>
+                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.INNER_LAYER} onClick={() => choose("warmthStyle", WARMTH_STYLE.INNER_LAYER)}>안에 껴입는 편</Chip>
+                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.OUTER_LAYER} onClick={() => choose("warmthStyle", WARMTH_STYLE.OUTER_LAYER)}>겉옷을 두껍게</Chip>
+                  <Chip selected={setting.warmthStyle === WARMTH_STYLE.ANY} onClick={() => choose("warmthStyle", WARMTH_STYLE.ANY)}>상관없음</Chip>
                 </div>
                 <span className="text-sm text-sub">선호하는 보온 방식을 고르시면 추천에 참고해요.</span>
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-base font-bold text-ink">가진 내의 · 상의</span>
+                <div role="group" aria-label="가진 내의 상의" className="flex flex-wrap gap-2">
+                  <Chip selected={setting.innerTop === INNER_OWNERSHIP.NONE} onClick={() => choose("innerTop", INNER_OWNERSHIP.NONE)}>없음</Chip>
+                  <Chip selected={setting.innerTop === INNER_OWNERSHIP.THIN} onClick={() => choose("innerTop", INNER_OWNERSHIP.THIN)}>얇은 내의</Chip>
+                  <Chip selected={setting.innerTop === INNER_OWNERSHIP.THICK} onClick={() => choose("innerTop", INNER_OWNERSHIP.THICK)}>두꺼운 내의</Chip>
+                  <Chip selected={setting.innerTop === INNER_OWNERSHIP.BOTH} onClick={() => choose("innerTop", INNER_OWNERSHIP.BOTH)}>둘 다</Chip>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-base font-bold text-ink">가진 내의 · 하의</span>
+                <div role="group" aria-label="가진 내의 하의" className="flex flex-wrap gap-2">
+                  <Chip selected={setting.innerBottom === INNER_OWNERSHIP.NONE} onClick={() => choose("innerBottom", INNER_OWNERSHIP.NONE)}>없음</Chip>
+                  <Chip selected={setting.innerBottom === INNER_OWNERSHIP.THIN} onClick={() => choose("innerBottom", INNER_OWNERSHIP.THIN)}>얇은 내의</Chip>
+                  <Chip selected={setting.innerBottom === INNER_OWNERSHIP.THICK} onClick={() => choose("innerBottom", INNER_OWNERSHIP.THICK)}>두꺼운 내의</Chip>
+                  <Chip selected={setting.innerBottom === INNER_OWNERSHIP.BOTH} onClick={() => choose("innerBottom", INNER_OWNERSHIP.BOTH)}>둘 다</Chip>
+                </div>
+                <span className="text-sm text-sub">내의는 옷으로 등록하지 않고, 여기서 고른 것만 추천에 참고해요.</span>
               </div>
             </div>
 
@@ -162,11 +231,11 @@ export default function Preference({ variant = "signup" }) {
             </aside>
           </div>
 
+          {summarizing ? <p className="text-sm text-ink-2">성향을 정리하고 있어요</p> : null}
           {message ? <p className="text-sm text-error" role="alert">{message}</p> : null}
 
-          <div className={`flex gap-2 border-t border-line-2 pt-5 ${isSignup ? "justify-between" : "justify-end"}`}>
-            {isSignup ? <Button href="/signup/info" variant="secondary" disabled={busy}>이전</Button> : null}
-            <Button onClick={handleComplete} disabled={busy}>
+          <div className="flex justify-end gap-2 border-t border-line-2 pt-5">
+            <Button onClick={handleComplete} disabled={busy || summarizing}>
               {busy ? "저장 중…" : isSignup ? "가입 완료" : "설정 완료"}
             </Button>
           </div>
