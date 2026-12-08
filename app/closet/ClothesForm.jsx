@@ -179,7 +179,9 @@ const TEXT = {
  * @param initialValues emptyClothesForm() 또는 clothesFormFromDetail(detail)
  * @param photoUrl 이미 저장된 사진 주소(수정)
  * @param currentLocationName 목록에 없는 현재 보관 위치의 이름(수정)
- * @param onSubmit 저장 요청. { form, occasions, photoFile, classification, editedFields, pieceLocationIds }를 받는다.
+ * @param groupPieces 같은 옷 묶음의 모든 벌(수정, 상세 응답의 pieces). 2벌 이상이면 '여러 벌' 칸에 벌마다 위치를 채워 둔다.
+ * @param currentClothesId 지금 수정 중인 벌의 ID(수정). 다른 벌 목록에서 이 벌을 뺄 때 쓴다.
+ * @param onSubmit 저장 요청. { form, occasions, photoFile, classification, editedFields, groupPieceLocations, removedPieceIds, pieceLocationIds }를 받는다.
  *                 실패하면 throw한다. 에러 메시지는 폼이 저장 버튼 위에 보여준다.
  * @param onClassifyingChange AI 분류 중인지 페이지에 알린다(화면 잠금용).
  * @param onDelete 있으면 '이 옷 삭제' 버튼을 보여준다.
@@ -190,6 +192,8 @@ export default function ClothesForm({
   photoUrl = "",
   photoTitle = "옷 사진 올리기",
   currentLocationName,
+  groupPieces = [],
+  currentClothesId,
   submitLabel,
   submitDisabled = false,
   onSubmit,
@@ -288,9 +292,20 @@ export default function ClothesForm({
     locationOptions.push({ value: initialForm.storageLocationId, label: currentLocationName ?? "현재 보관 위치" });
   }
 
-  // 여러 벌. null인 벌은 위에서 선택한 보관 위치를 따른다.
-  const [multiple, setMultiple] = useState(false);
-  const [pieces, setPieces] = useState([null]);
+  // 여러 벌. 1번째 벌은 위의 '위치'이고, rows는 2번째 벌부터다.
+  // 수정에서는 같은 묶음의 다른 벌이 clothesId와 저장된 위치로 미리 채워진다. 새로 늘린 벌은 clothesId가 없다.
+  // storageLocationId가 null인 새 벌은 위에서 고른 위치를 따른다.
+  const initialRows = (isEdit ? groupPieces : [])
+    .filter((piece) => piece.clothesId !== currentClothesId)
+    .map((piece) => ({
+      clothesId: piece.clothesId,
+      storageLocationId: piece.storageLocationId == null ? NO_STORAGE_LOCATION.value : String(piece.storageLocationId),
+    }));
+  const [rows, setRows] = useState(initialRows);
+  const multiple = rows.length > 0;
+  // 묶음의 처음 벌(태그가 붙은 대표)은 여기서 뺄 수 없다. 다른 벌을 수정 중이면 대표까지 최소 2벌이다.
+  const groupRootId = isEdit ? groupPieces[0]?.clothesId : null;
+  const minCount = rows.some((row) => row.clothesId === groupRootId) ? 2 : 1;
 
   // 저장
   const [saving, setSaving] = useState(false);
@@ -428,8 +443,19 @@ export default function ClothesForm({
         photoFile,
         classification,
         editedFields: editedFields.current,
-        // 두 번째 벌부터의 보관 위치. 한 벌이면 null.
-        pieceLocationIds: multiple ? pieces.map((locationId) => locationId ?? form.storageLocationId) : null,
+        // 이미 있던 다른 벌의 위치(수정). 바뀌지 않았어도 늘 보낸다.
+        groupPieceLocations: isEdit
+          ? rows.filter((row) => row.clothesId != null)
+            .map(({ clothesId, storageLocationId }) => ({ clothesId, storageLocationId }))
+          : null,
+        // 줄여서 뺀, 이미 있던 벌(수정).
+        removedPieceIds: initialRows
+          .filter((initial) => !rows.some((row) => row.clothesId === initial.clothesId))
+          .map((initial) => initial.clothesId),
+        // 새로 늘린 벌의 보관 위치. 없으면 null.
+        pieceLocationIds: rows.some((row) => row.clothesId == null)
+          ? rows.filter((row) => row.clothesId == null).map((row) => row.storageLocationId ?? form.storageLocationId)
+          : null,
       });
     } catch (error) {
       const fallback = (!error.isAxiosError && error.message) || text.saveFallback;
@@ -440,22 +466,25 @@ export default function ClothesForm({
     }
   }
 
-  // 2벌에서 −를 누르면 '여러 벌' 칸을 닫는다(한 벌로 돌아감).
+  // 벌 수를 바꾼다. 늘리면 맨 뒤에 새 벌을 붙이고, 줄이면 맨 뒤 벌부터 뺀다(이미 있던 벌이면 저장할 때 지운다).
+  // 1벌로 줄이면 '여러 벌' 칸이 닫힌다.
   function changePieceCount(count) {
-    if (count < 2) {
-      setMultiple(false);
-      setPieces([null]);
-      return;
-    }
-    setPieces((previous) => {
-      if (count > previous.length + 1) return [...previous, null];
-      return previous.slice(0, count - 1);
+    const next = Math.max(count, minCount) - 1;
+    setRows((previous) => {
+      if (next > previous.length) {
+        return [...previous, ...Array.from({ length: next - previous.length }, () => ({ storageLocationId: null }))];
+      }
+      return previous.slice(0, next);
     });
   }
 
-  function changePieceLocation(index, locationId) {
-    setPieces((previous) => previous.map((item, pieceIndex) =>
-      pieceIndex === index ? locationId : item
+  function toggleMultiple() {
+    changePieceCount(multiple ? 1 : 2);
+  }
+
+  function changePieceLocation(index, storageLocationId) {
+    setRows((previous) => previous.map((row, rowIndex) =>
+      rowIndex === index ? { ...row, storageLocationId } : row
     ));
   }
 
@@ -655,7 +684,7 @@ export default function ClothesForm({
               <p className="text-sm font-bold text-ink">같은 옷이 여러 벌인가요?</p>
               <p className="mt-1 text-xs text-sub">{text.multipleHint}</p>
             </div>
-            <Chip selected={multiple} onClick={() => setMultiple((current) => !current)}>
+            <Chip selected={multiple} onClick={toggleMultiple}>
               여러 벌이에요
             </Chip>
           </div>
@@ -663,19 +692,19 @@ export default function ClothesForm({
             <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
               <div role="group" aria-label="몇 벌인가요?" className="flex items-center gap-2">
                 <span className="text-sm text-sub">몇 벌인가요?</span>
-                <Stepper value={pieces.length + 1} min={1} unitLabel={`${pieces.length + 1}벌`}
+                <Stepper value={rows.length + 1} min={minCount} unitLabel={`${rows.length + 1}벌`}
                   decreaseLabel="한 벌 줄이기" increaseLabel="한 벌 추가"
                   onChange={changePieceCount} />
               </div>
-              {pieces.map((piece, index) => (
-                <div key={index} className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3">
+              {rows.map((row, index) => (
+                <div key={row.clothesId ?? `new-${index}`} className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3">
                   <label htmlFor={`${pieceId}-${index}`} className="text-xs text-sub">
                     {index + 2}번째 벌
                   </label>
                   <Select
                     id={`${pieceId}-${index}`}
                     options={locationOptions}
-                    value={piece ?? form.storageLocationId}
+                    value={row.storageLocationId ?? form.storageLocationId}
                     onChange={(locationId) => changePieceLocation(index, locationId)}
                   />
                 </div>
@@ -692,7 +721,7 @@ export default function ClothesForm({
         {saveError && <AlertBox message={saveError} />}
         <div className="flex flex-wrap items-center gap-3 border-t border-line-2 pt-5">
           {onDelete && (
-            <Button variant="danger" className="px-4!" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
+            <Button variant="danger" className="px-0!" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
           )}
           <div className="ml-auto flex gap-2">
             <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>

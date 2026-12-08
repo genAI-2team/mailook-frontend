@@ -89,7 +89,7 @@ function ClothesEdit({ detail, setClassifying }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   // 바뀐 값만 보낸다. 실패하면 throw해서 폼이 저장 버튼 위에 알린다.
-  async function save({ form, occasions, photoFile, classification, editedFields, pieceLocationIds }) {
+  async function save({ form, occasions, photoFile, classification, editedFields, groupPieceLocations, removedPieceIds, pieceLocationIds }) {
     const clothesInfo = toClothesInfo(form);
     const changes = { tags: occasions };
     if (photoFile && classification && !detail.userEdited && editedFields.size === 0) {
@@ -98,11 +98,19 @@ function ClothesEdit({ detail, setClassifying }) {
     } else if (!photoFile || classification || editedFields.size > 0) {
       Object.assign(changes, clothesInfo);
     }
-    if (form.storageLocationId !== String(detail.storageLocationId ?? "")) {
-      changes.storageLocationId = toStorageLocationId(form.storageLocationId);
+    // 보관 위치·상태는 바뀌지 않았어도 늘 보낸다. 서버는 받은 값으로 저장하고, 위치 null은 지정 없음이다.
+    changes.storageLocationId = toStorageLocationId(form.storageLocationId);
+    changes.storageStatus = form.storageStatus;
+    // 같은 묶음의 다른 벌 위치. 벌마다 따로 저장된다.
+    if (groupPieceLocations) {
+      changes.groupPieces = groupPieceLocations.map(({ clothesId, storageLocationId }) => ({
+        clothesId,
+        storageLocationId: toStorageLocationId(storageLocationId),
+      }));
     }
-    if (form.storageStatus !== detail.storageStatus) {
-      changes.storageStatus = form.storageStatus;
+    // '몇 벌'을 줄여서 뺀, 이미 있던 벌.
+    if (removedPieceIds?.length) {
+      changes.removedPieceIds = removedPieceIds;
     }
     if (pieceLocationIds) {
       changes.pieces = pieceLocationIds.map((id) => ({ storageLocationId: toStorageLocationId(id) }));
@@ -120,6 +128,8 @@ function ClothesEdit({ detail, setClassifying }) {
         photoUrl={detail.imageUrl ?? ""}
         photoTitle={`${detail.name} 사진`}
         currentLocationName={detail.storageLocationName}
+        groupPieces={detail.pieces ?? []}
+        currentClothesId={detail.clothesId}
         submitLabel="저장"
         onSubmit={save}
         onClassifyingChange={setClassifying}
