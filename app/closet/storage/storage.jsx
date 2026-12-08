@@ -160,8 +160,8 @@ function StorageLocations() {
                   <span className="text-xs text-sub">기본 항목</span>
                 ) : (
                   <div className="flex items-center gap-1">
-                    <Button variant="text" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
-                    <Button variant="danger" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
+                    <Button variant="text" size="list" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
+                    <Button variant="danger" size="list" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
                   </div>
                 )}
               </li>

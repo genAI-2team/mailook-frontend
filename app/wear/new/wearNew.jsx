@@ -232,7 +232,7 @@ export default function WearNew() {
                   <span className="min-w-0 truncate">
                     <span className="text-sub">{categoryLabel(item.category)}</span> · {item.name}
                   </span>
-                  <Button variant="text" size="sm" className="font-normal! text-sub!" disabled={locked}
+                  <Button variant="muted" size="sm" disabled={locked}
                     onClick={() => toggle(item.clothesId)} aria-label={`${item.name} 빼기`}>
                     빼기
                   </Button>

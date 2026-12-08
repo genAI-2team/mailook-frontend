@@ -2,21 +2,25 @@
 .page { box-sizing: border-box; width: 100%; max-width: 1200px; flex: 1; margin: 0 auto; padding: 32px 40px 48px; color: var(--color-ink); display: flex; flex-direction: column; gap: 24px; }
 .heading { display: flex; flex-direction: column; gap: 8px; }
 .heading h1 { margin: 0; font-size: 28px; font-weight: 700; }
-.heading .help { font-size: 14px; }
-.layout { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr); gap: 64px; align-items: start; }
-.sidebar { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--color-line); }
+.lead { margin: 0; font-size: 14px; color: var(--color-sub); }
+/* 위쪽 구분선은 두 칸을 가로질러 한 줄로 잇는다. */
+.layout { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr); gap: 64px; align-items: start; padding-top: 24px; border-top: 1px solid var(--color-line); }
+.sidebar { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.groupLabel { margin: 8px 0 0; padding-top: 16px; border-top: 1px solid var(--color-line-2); font-size: 13px; font-weight: 500; color: var(--color-sub); }
 .listHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .listHeading h2, .editor > h2 { margin: 0; font-size: 18px; font-weight: 700; }
 .placeCard { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 16px; text-align: left; border: 1px solid var(--color-line); border-radius: 12px; background: #ffffff; color: var(--color-ink); cursor: pointer; }
 .placeCard:hover { border-color: var(--color-brand); }
 .placeCard:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .selected { border-color: var(--color-brand); box-shadow: inset 0 0 0 1px var(--color-brand); }
-.cardHeading { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.cardHeading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cardName { font-size: 15px; font-weight: 500; }
 .badge { flex-shrink: 0; padding: 2px 8px; border-radius: 6px; background: var(--color-bg-2); color: var(--color-brand-dark); font-size: 12px; font-weight: 700; }
+.badgeHome { color: var(--color-ink-2); }
 .cardAddress { color: var(--color-sub); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .cardSchedule { color: var(--color-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .empty { border: 1px dashed var(--color-border); border-radius: 12px; overflow: hidden; }
-.editor { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding-top: 24px; border-top: 1px solid var(--color-line); }
+.editor { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .name { max-width: calc(50% - 8px); }
 .form { display: flex; flex-direction: column; gap: 16px; }
 .form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -25,8 +29,6 @@
 /* 가는 요일은 7칸 같은 폭의 네모 버튼(프로토타입)으로 맞춘다. */
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .days > button { width: 100%; height: 40px; padding-inline: 0; justify-content: center; border-radius: 10px; }
-.dayLegend { display: flex; align-items: center; gap: 8px; }
-.activityIcon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--color-bg-2); color: var(--color-brand); }
 .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .search > button { align-self: start; margin-top: calc(13px * 1.5 + 6px); }
@@ -34,12 +36,11 @@
 .map { position: relative; height: 220px; background: var(--color-photo); border-radius: 14px; overflow: hidden; }
 .canvas { width: 100%; height: 100%; }
 .placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; font-size: 14px; color: var(--color-sub); background: var(--color-photo); pointer-events: none; }
-.placeholder > span { font-size: 24px; }
+.placeholder p { margin: 0; }
 .help { margin: 0; font-size: 12px; color: var(--color-sub); line-height: 1.55; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-line-2); }
-.results { display: flex; flex-direction: column; max-height: 180px; overflow: auto; border: 1px solid var(--color-border); border-radius: 10px; }
-.results button { text-align: left; padding: 12px; border-bottom: 1px solid var(--color-line-2); cursor: pointer; font-size: 13px; }
-.results button:last-child { border-bottom: 0; }
-.results button:hover { background: var(--color-bg-1); }
+/* 같은 요일·시간이 겹칠 때의 안내 (저장은 막지 않는다) */
+.overlap { margin: -8px 0 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-warn); }
+.overlap svg { flex-shrink: 0; }
 @media (max-width: 900px) { .page { padding-inline: 24px; } .layout { grid-template-columns: 1fr; gap: 32px; } .name { max-width: none; } }
 @media (max-width: 680px) { .page { padding: 24px 16px 32px; } .heading h1 { font-size: 24px; } .days { gap: 4px; } .days > button { font-size: 12px; } }
