@@ -17,6 +17,8 @@ const nextConfig = {
   // 이 앱은 브라우저에서 로그인을 확인하는 구조라, instant를 직접 내보낸 화면만 검사한다.
   experimental: {
     instantInsights: { validationLevel: "manual-warning" },
+    // 개발 로그 파일이 CSS 감시를 다시 깨워 재컴파일되는 순환을 막는다.
+    mcpServer: false,
   },
   partialPrefetching: true,
   reactCompiler: true,

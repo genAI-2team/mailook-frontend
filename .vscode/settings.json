@@ -1,5 +1,17 @@
 {
   "files.autoSave": "afterDelay",
   "files.autoSaveDelay": 1000,
+  "files.encoding": "utf8",
+  "terminal.integrated.defaultProfile.windows": "PowerShell (UTF-8)",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell (UTF-8)": {
+      "source": "PowerShell",
+      "args": [
+        "-NoExit",
+        "-Command",
+        "chcp.com 65001 > $null; [Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new($false)"
+      ]
+    }
+  },
   "task.allowAutomaticTasks": "on"
 }
