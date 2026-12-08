@@ -118,7 +118,7 @@ function FlatPreview({ items }) {
         </InfoBox>
         <div className="flex flex-col gap-2">
           <Button href="/">이걸로 입을게요</Button>
-          <Button variant="secondary" className="font-normal!">다른 조합 보기</Button>
+          <Button variant="secondary">다른 조합 보기</Button>
         </div>
       </aside>
     </>
@@ -251,7 +251,7 @@ function PersonalPreview({ items }) {
             10~20초 정도 걸려요. 잠시만 기다려 주세요.
           </p>
         </div>
-        <Button variant="secondary" className="font-normal!" onClick={cancelGeneration}>취소</Button>
+        <Button variant="secondary" onClick={cancelGeneration}>취소</Button>
       </section>
     );
   } else if (done) {
@@ -276,9 +276,9 @@ function PersonalPreview({ items }) {
           </p>
           {photoError && <AlertBox message={photoError} />}
           <div className="mt-auto flex flex-wrap gap-2">
-            <Button variant="secondary" className="font-normal!" onClick={startGeneration}>다시 만들기</Button>
-            <Button variant="secondary" className="font-normal!" onClick={() => changePhotoInput.current?.click()}>사진 바꾸기</Button>
-            <Button variant="text" className="text-error!" onClick={() => setDeleteOpen(true)}>사진 지우기</Button>
+            <Button variant="secondary" onClick={startGeneration}>다시 만들기</Button>
+            <Button variant="secondary" onClick={() => changePhotoInput.current?.click()}>사진 바꾸기</Button>
+            <Button variant="danger" onClick={() => setDeleteOpen(true)}>사진 지우기</Button>
           </div>
           <input ref={changePhotoInput} type="file" accept={PHOTO_TYPES.join(",")} className="hidden"
             onChange={(event) => {
@@ -342,7 +342,7 @@ function PersonalPreview({ items }) {
         {done ? (
           <div className="flex flex-col gap-2">
             <Button href="/">이걸로 입을게요</Button>
-            <Button variant="secondary" className="font-normal!">다른 조합 보기</Button>
+            <Button variant="secondary">다른 조합 보기</Button>
           </div>
         ) : !generating ? (
           <>
