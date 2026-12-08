@@ -57,10 +57,14 @@ export default function Places({ returnToHome = false }) {
   const map = useRef(null);
   const marker = useRef(null);
   const requestId = useRef(0);
+  // 현재 위치 요청은 주소 검색과 따로 센다. 같이 세면 위치를 기다리는 중에 주소를 입력하거나 검색할 때
+  // 위치 결과가 '오래된 요청'으로 버려져, 권한을 허용해도 지도가 움직이지 않았다.
+  const locateId = useRef(0);
   const appKey = process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY;
 
   useEffect(() => () => {
     requestId.current += 1;
+    locateId.current += 1;
     marker.current?.setMap(null);
     marker.current = null;
     map.current = null;
@@ -78,7 +82,11 @@ export default function Places({ returnToHome = false }) {
   }
 
   function locateCurrentPosition() {
-    const id = ++requestId.current;
+    const id = ++locateId.current;
+    if (!window.isSecureContext) {
+      setMapMessage("현재 위치는 https 또는 localhost 주소에서만 쓸 수 있어요. 주소를 검색해 주세요.");
+      return;
+    }
     if (!navigator.geolocation) {
       setMapMessage("현재 위치를 지원하지 않는 브라우저예요. 주소를 검색해 주세요.");
       return;
@@ -86,17 +94,19 @@ export default function Places({ returnToHome = false }) {
     setMapMessage("현재 위치를 확인하고 있어요. 브라우저의 위치 권한을 허용해 주세요.");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        if (id !== requestId.current || !map.current) return;
+        if (id !== locateId.current) return;
+        if (!map.current) { setMapMessage("지도가 준비된 후 다시 눌러 주세요."); return; }
         showPosition(new window.kakao.maps.LatLng(coords.latitude, coords.longitude));
         setMapMessage("현재 위치를 표시했어요. 집이나 활동 장소는 주소를 검색해 지정해 주세요.");
       },
       (error) => {
-        if (id !== requestId.current || !map.current) return;
+        if (id !== locateId.current) return;
         setMapMessage(error.code === 1
           ? "위치 권한이 차단되어 있어요. 브라우저에서 권한을 허용하거나 주소를 검색해 주세요."
           : "현재 위치를 확인하지 못했어요. 다시 시도하거나 주소를 검색해 주세요.");
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      // 데스크탑은 GPS가 없어 고정밀 요청이 오래 걸리거나 멈춘 것처럼 보인다. 와이파이 기준 위치로 충분하다.
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
     );
   }
 
@@ -326,7 +336,7 @@ export default function Places({ returnToHome = false }) {
             ) : (
               <>
                 <div className={styles.titleBlock}><h1 id="places-title">회원가입</h1><p>집과 활동 장소, 가는 시간을 알려주세요.</p></div>
-                <ol className={styles.steps} aria-label="회원가입 단계"><li>1 계정</li><li aria-current="step">2 기본 정보</li><li>3 내 성향</li></ol>
+                <ol className={styles.steps} aria-label="회원가입 단계"><li>1 계정</li><li aria-current="step">2 기본 정보</li><li>3 내 체질</li></ol>
               </>
             )}
           </div>
@@ -359,7 +369,7 @@ export default function Places({ returnToHome = false }) {
                   <p className={styles.help}>다른 활동 장소는 가입 후 장소·일정 설정에서 추가할 수 있어요.</p>
                 </section>
               </fieldset>
-          <aside className={styles.mapArea} aria-label="지도 안내"><div className={styles.mapHeading}><h2>장소 확인</h2><p>검색한 집과 활동 장소를 지도에서 확인하세요.</p></div>
+          <aside className={styles.mapArea} aria-label="장소 지도">
             {appKey && <Script
               id="kakao-map-sdk"
               src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false&libraries=services`}
@@ -374,7 +384,7 @@ export default function Places({ returnToHome = false }) {
               </div>}
             </div>
             <Button variant="secondary" className={styles.locationButton} disabled={!mapReady} onClick={locateCurrentPosition}>현재 위치로 이동</Button>
-            <p>위치 권한을 허용하면 현재 위치를 지도에 표시해요. 주소 검색으로 집과 활동 장소를 확인할 수 있어요.</p>
+            <p>주소는 동 단위까지만, 위치는 약 1km 단위로 저장하고 날씨 조회에만 써요.</p>
             {mapMessage && <p className={styles.notice} role="status">{mapMessage}</p>}
           </aside>
             </div>

@@ -9,15 +9,15 @@ import { useSummarizingPoll } from "@/app/lib/preferenceSummary";
 import { INNER_OWNERSHIP, SENSITIVITY, WARMTH_STYLE } from "@/constants";
 
 const COLD_OFFSET = {
-  [SENSITIVITY.LESS]: -4,
+  [SENSITIVITY.LESS]: -2,
   [SENSITIVITY.NORMAL]: 0,
-  [SENSITIVITY.MORE]: 4,
+  [SENSITIVITY.MORE]: 2,
 };
 
 const HEAT_OFFSET = {
-  [SENSITIVITY.LESS]: 4,
+  [SENSITIVITY.LESS]: 2,
   [SENSITIVITY.NORMAL]: 0,
-  [SENSITIVITY.MORE]: -4,
+  [SENSITIVITY.MORE]: -2,
 };
 
 function answerSentence(cold, heat) {
@@ -119,7 +119,7 @@ export default function Preference({ variant = "signup" }) {
           // 기준 시각을 못 읽으면 이미 받아 둔 값으로 기다린다.
         }
         setSummarizing(true);
-        setMessage("성향을 정리하고 있어요");
+        setMessage("체질을 정리하고 있어요");
         return;
       }
       setMessage(errorMessage(error));
@@ -136,12 +136,12 @@ export default function Preference({ variant = "signup" }) {
       {isSignup ? <Header /> : null}
       <main className="flex flex-1 items-start justify-center px-6 py-12">
         <section
-          aria-label={isSignup ? "회원가입" : "내 성향"}
+          aria-label={isSignup ? "회원가입" : "내 체질"}
           className="flex w-full max-w-220 flex-col gap-8 rounded-[18px] bg-white px-10 py-9"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-bold text-ink">{isSignup ? "회원가입" : "내 성향"}</h1>
+              <h1 className="text-2xl font-bold text-ink">{isSignup ? "회원가입" : "내 체질"}</h1>
               <p className="text-sm text-sub">체질에 대해서 알려주세요. 추천에서 참고해요.</p>
             </div>
             {isSignup ? (
@@ -149,7 +149,7 @@ export default function Preference({ variant = "signup" }) {
                 <li className="rounded-full bg-bg-2 px-3 py-1.5 text-[13px] text-sub">1 계정</li>
                 <li className="rounded-full bg-bg-2 px-3 py-1.5 text-[13px] text-sub">2 기본 정보</li>
                 <li aria-current="step" className="rounded-full bg-brand px-3 py-1.5 text-[13px] font-bold text-white">
-                  3 내 성향
+                  3 내 체질
                 </li>
               </ol>
             ) : null}
@@ -222,16 +222,16 @@ export default function Preference({ variant = "signup" }) {
               </div>
               <p className="text-sm leading-normal text-ink-2">{answerSentence(cold, heat)}</p>
               <p className="text-xs leading-normal text-sub">
-                한 단계는 약 4°씩으로 취급해요.
+                한 단계는 약 2°씩으로 취급해요.
                 <br />
                 초반 설정이라 추천에 대해 피드백을 하면 나에게 맞도록 바뀌어요.
                 <br />
-                이후 내 성향에서 언제든 고칠 수 있어요.
+                이후 내 체질에서 언제든 고칠 수 있어요.
               </p>
             </aside>
           </div>
 
-          {summarizing ? <p className="text-sm text-ink-2">성향을 정리하고 있어요</p> : null}
+          {summarizing ? <p className="text-sm text-ink-2">체질을 정리하고 있어요</p> : null}
           {message ? <p className="text-sm text-error" role="alert">{message}</p> : null}
 
           <div className="flex justify-end gap-2 border-t border-line-2 pt-5">

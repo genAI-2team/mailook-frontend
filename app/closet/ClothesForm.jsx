@@ -674,7 +674,7 @@ export default function ClothesForm({
           <div className="flex flex-col">
             <Select label="위치" options={locationOptions} value={form.storageLocationId}
               onChange={(storageLocationId) => updateFields({ storageLocationId })} />
-            <Button variant="text" size="sm" className="min-h-9 self-start px-0! text-[13px]"
+            <Button variant="text" size="sm" pad="none" className="min-h-9 self-start"
               onClick={() => setLocationOpen(true)} disabled={loadingLocations || saving}>
               + 새 위치 만들기
             </Button>
@@ -732,7 +732,7 @@ export default function ClothesForm({
         {saveError && <AlertBox message={saveError} />}
         <div className="flex flex-wrap items-center gap-3 border-t border-line-2 pt-5">
           {onDelete && (
-            <Button variant="danger" className="px-0!" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
+            <Button variant="danger" pad="none" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
           )}
           <div className="ml-auto flex gap-2">
             <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
