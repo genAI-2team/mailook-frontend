@@ -5,7 +5,7 @@ import { getClosetErrorMessage } from "./getClosetErrorMessage";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { getClothes, updateClothesStorage } from "@/api/clothesApi";
+import { getClothes, updateClothesStatus } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar, WinterTag } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
@@ -117,7 +117,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
     setSavingStatus(true);
     setStorageError("");
     try {
-      const updated = await updateClothesStorage(item.clothesId, { storageStatus });
+      const updated = await updateClothesStatus(item.clothesId, storageStatus);
       onStorageStatusChange(item.clothesId, updated.storageStatus);
       onMenuChange((openId) => openId === item.clothesId ? null : openId);
     } catch (error) {
@@ -189,6 +189,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           </div>
         </div>
         <div className="mt-0.5 flex flex-col items-start gap-1 text-xs text-sub">
+          {/* 같은 옷 묶음은 카드 한 장으로 보여주고, 2벌 이상이면 벌 수를 붙인다. */}
           <p>{getCategoryLabel(item.category)}</p>
           {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다(값이 없으면 빈 줄). */}
           <div className="flex h-5 items-center">

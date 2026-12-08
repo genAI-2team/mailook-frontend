@@ -34,8 +34,9 @@ export async function updateClothes(clothesId, changes, image) {
   return await api.put(`/api/clothes/${clothesId}`, clothesForm(changes, image), { baseURL: "" });
 }
 
-export async function updateClothesStorage(clothesId, changes) {
-  return await api.patch(`/api/clothes/${clothesId}/storage`, changes, { baseURL: "" });
+// 옷 한 벌의 보관 상태(꺼내 둠 / 보관 중)만 바꾼다. 보관 위치는 그대로 둔다.
+export async function updateClothesStatus(clothesId, storageStatus) {
+  return await api.patch(`/api/clothes/${clothesId}/status`, { storageStatus }, { baseURL: "" });
 }
 
 export async function deleteClothes(clothesId) {

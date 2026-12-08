@@ -5,7 +5,5 @@ export async function createFeedback(feedback) {
   return api.post("/api/feedbacks", feedback);
 }
 
-// 날짜 구간의 착용 기록 한 페이지. items, page, size, total이 온다.
-export async function getWearRecords(from, to, signal) {
-  return api.get("/api/wear-records", { params: { from, to }, signal });
-}
+// from~to 안의 착용 기록 배열. 서버 응답 형식은 wearRecordApi에서 처리한다.
+export { getAllWearRecords as getWearRecords } from "./wearRecordApi";

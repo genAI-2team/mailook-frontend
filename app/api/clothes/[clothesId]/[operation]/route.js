@@ -2,7 +2,7 @@ import { proxyBackend } from "@/app/lib/backend-proxy.mjs";
 
 const methods = {
   copy: "POST",
-  storage: "PATCH",
+  status: "PATCH",
 };
 
 async function proxyOperation(request, { params }) {
