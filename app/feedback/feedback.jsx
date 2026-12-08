@@ -7,6 +7,7 @@ import { Button, Chip, ChoiceCard, Textarea } from "@/components/common";
 import { createFeedback, getWearRecords } from "@/api/feedback";
 import { getTodayWeather } from "@/api/weather";
 import { getClothesDetail } from "@/api/clothesApi";
+import { isFeedbackOpen } from "@/utils/feedbackWindow";
 import WeatherIcon, { toWeatherIconType } from "@/components/weather/WeatherIcon";
 import {
   BODY_PART,
@@ -151,6 +152,12 @@ function dayName(wornDate) {
   return month && day ? `${month}월 ${day}일` : "오늘";
 }
 
+// 착용 기록 화면에서 지난 날짜로 들어오면 그 날짜 기록을 쓴다. 최근 3일 밖이거나 형식이 틀리면 오늘로 본다.
+function dateFrom(searchParams) {
+  const raw = searchParams.get("date");
+  return raw && isFeedbackOpen(raw) ? raw : null;
+}
+
 function wearRecordIdFrom(searchParams) {
   const raw = searchParams.get("wearRecordId");
   return raw && /^\d+$/.test(raw) ? Number(raw) : null;
@@ -199,13 +206,18 @@ function knownTags(tags) {
 // 주소의 wearRecordId가 바뀌면 key로 폼을 새로 만들어, 이전 기록의 옷·태그·입력이 남지 않게 한다.
 // (effect 안에서 상태를 비우는 대신 React가 권하는 방식)
 export default function Feedback() {
-  const queryWearRecordId = wearRecordIdFrom(useSearchParams());
-  return <FeedbackForm key={queryWearRecordId ?? "today"} queryWearRecordId={queryWearRecordId} />;
+  const searchParams = useSearchParams();
+  const queryWearRecordId = wearRecordIdFrom(searchParams);
+  const queryDate = dateFrom(searchParams);
+  return (
+    <FeedbackForm key={`${queryWearRecordId ?? "today"}-${queryDate ?? ""}`}
+      queryWearRecordId={queryWearRecordId} queryDate={queryDate} />
+  );
 }
 
-function FeedbackForm({ queryWearRecordId }) {
+function FeedbackForm({ queryWearRecordId, queryDate }) {
   const router = useRouter();
-  // 오늘 착용 기록에서 입은 옷과 지금 태그를 채운다. 주소의 wearRecordId가 오늘 기록이면 그 기록을 쓴다.
+  // 그날(주소의 date, 없으면 오늘) 착용 기록에서 입은 옷과 지금 태그를 채운다. 주소에 기록이 있으면 그 기록을 쓴다.
   const [wearRecordId, setWearRecordId] = useState(null);
   const [wornClothes, setWornClothes] = useState([]);
   const [selectedTags, setSelectedTags] = useState({});
@@ -247,23 +259,29 @@ function FeedbackForm({ queryWearRecordId }) {
 
     async function loadWornClothes() {
       try {
-        const today = todayKey();
-        const records = await getWearRecords(today, today, controller.signal);
+        const day = queryDate ?? todayKey();
+        const records = await getWearRecords(day, day, controller.signal);
         if (ignore) return;
-        const list = Array.isArray(records?.items) ? records.items : [];
+        const list = Array.isArray(records) ? records : [];
         const record = queryWearRecordId
           ? list.find((item) => Number(item.wearRecordId) === queryWearRecordId) ?? null
           : list[0] ?? null;
         if (!record?.wearRecordId) {
           setWearRecordId(queryWearRecordId);
-          setWornDate(today);
+          setWornDate(day);
           setTagsNote(queryWearRecordId
-            ? "오늘 착용 기록에서 이 옷을 찾지 못했습니다. 이번 저장에서는 태그를 바꾸지 않아요."
+            ? "그날 착용 기록에서 이 기록을 찾지 못했습니다. 이번 저장에서는 태그를 바꾸지 않아요."
             : "오늘 착용 기록이 없어요.");
           return;
         }
         setWearRecordId(Number(record.wearRecordId));
-        setWornDate(record.wornDate || today);
+        setWornDate(record.wornDate || day);
+        // 이미 피드백한 기록이면 이 화면에 머물 이유가 없다(착용 기록 1건에 피드백 1건).
+        // 오늘 기록은 홈으로, 착용 기록 화면에서 온 지난 날짜는 착용 기록으로 돌려보낸다.
+        if ((record.feedbackPreference ?? "NONE") !== "NONE") {
+          router.replace(queryDate && queryDate !== todayKey() ? "/wear/history" : "/");
+          return;
+        }
         const clothes = Array.isArray(record.clothes) ? record.clothes : [];
         const loaded = [];
         const selected = {};
@@ -282,7 +300,7 @@ function FeedbackForm({ queryWearRecordId }) {
       } catch (error) {
         if (ignore || error.code === "ERR_CANCELED") return;
         setWearRecordId(queryWearRecordId);
-        setWornDate(todayKey());
+        setWornDate(queryDate ?? todayKey());
         setWornClothes([]);
         setIncludeTags(false);
         setTagsNote("입은 옷의 태그를 불러오지 못했습니다. 이번 저장에서는 태그를 바꾸지 않아요.");
@@ -296,7 +314,7 @@ function FeedbackForm({ queryWearRecordId }) {
       ignore = true;
       controller.abort();
     };
-  }, [queryWearRecordId]);
+  }, [queryWearRecordId, queryDate, router]);
 
   function stayHome() {
     localStorage.setItem(FEEDBACK_SKIPPED_ON_KEY, todayKey());
@@ -352,10 +370,13 @@ function FeedbackForm({ queryWearRecordId }) {
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h1 className="text-[28px] font-bold text-ink">{dayName(wornDate)} 옷차림 어땠나요?</h1>
-          <div className="flex items-center gap-3">
-            <span className="text-[13px] text-sub">집에만 있던 날은 참고하지 않아요</span>
-            <Button variant="secondary" onClick={stayHome}>오늘 안 나갔어요</Button>
-          </div>
+          {/* 오늘 안 나갔어요는 오늘 피드백만 건너뛴다. 지난 날짜에서는 보이지 않는다. */}
+          {!queryDate || queryDate === todayKey() ? (
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] text-sub">집에만 있던 날은 참고하지 않아요</span>
+              <Button variant="secondary" onClick={stayHome}>오늘 안 나갔어요</Button>
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -386,7 +407,8 @@ function FeedbackForm({ queryWearRecordId }) {
             </div>
           </section>
 
-          <div className="flex flex-wrap gap-x-12 gap-y-7">
+          {/* 날씨 요인은 내용 폭만 차지하고 오른쪽 끝에 붙인다. 남는 폭은 부위 칩이 써서, 칩이 켜져 폭이 커져도 줄이 넘어가지 않는다. */}
+          <div className="flex flex-wrap justify-between gap-x-12 gap-y-7">
             <section className="flex min-w-65 flex-1 flex-col gap-3" aria-label="부위">
               <SectionTitle title="특히 어디가 그랬나요?" note="선택 · 여러 개" />
               <MultiChips
@@ -396,7 +418,7 @@ function FeedbackForm({ queryWearRecordId }) {
                 onToggle={(value) => setBodyParts((current) => toggleValue(current, value))}
               />
             </section>
-            <section className="flex min-w-65 flex-1 flex-col gap-3" aria-label="날씨 요인">
+            <section className="flex shrink-0 flex-col gap-3" aria-label="날씨 요인">
               <SectionTitle title="날씨 중에 영향을 준 게 있었나요?" note="선택 · 여러 개" />
               <MultiChips
                 label="날씨 중에 영향을 준 게 있었나요?"

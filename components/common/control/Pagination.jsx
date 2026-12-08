@@ -1,18 +1,12 @@
 "use client";
 
-function pageItems(current, total) {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, index) => index + 1);
-  }
+// 페이지 번호는 10개씩 묶어 보여준다(1~10, 11~20 …). 중간을 …로 줄이지 않는다.
+const BLOCK_SIZE = 10;
 
-  const seeds = [1, total, current - 1, current, current + 1].filter((page) => page >= 1 && page <= total);
-  const unique = [...new Set(seeds)].sort((a, b) => a - b);
-  const items = [];
-  unique.forEach((page, index) => {
-    if (index > 0 && page - unique[index - 1] > 1) items.push("…");
-    items.push(page);
-  });
-  return items;
+function pageItems(current, total) {
+  const start = Math.floor((current - 1) / BLOCK_SIZE) * BLOCK_SIZE + 1;
+  const end = Math.min(total, start + BLOCK_SIZE - 1);
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 }
 
 const controlClass =
@@ -35,28 +29,22 @@ export default function Pagination({ page, totalPages, onChange }) {
       >
         ‹
       </button>
-      {items.map((item, index) =>
-        item === "…" ? (
-          <span key={`gap-${index}`} className="px-1 text-sm text-sub">
-            …
-          </span>
-        ) : (
-          <button
-            key={item}
-            type="button"
-            aria-label={`${item}페이지`}
-            aria-current={item === page ? "page" : undefined}
-            onClick={() => onChange?.(item)}
-            className={`${controlClass} ${
-              item === page
-                ? "bg-brand font-bold text-white"
-                : "border border-border bg-white text-ink hover:border-brand hover:text-brand"
-            }`}
-          >
-            {item}
-          </button>
-        ),
-      )}
+      {items.map((item) => (
+        <button
+          key={item}
+          type="button"
+          aria-label={`${item}페이지`}
+          aria-current={item === page ? "page" : undefined}
+          onClick={() => onChange?.(item)}
+          className={`${controlClass} ${
+            item === page
+              ? "bg-brand font-bold text-white"
+              : "border border-border bg-white text-ink hover:border-brand hover:text-brand"
+          }`}
+        >
+          {item}
+        </button>
+      ))}
       <button
         type="button"
         aria-label="다음 페이지"

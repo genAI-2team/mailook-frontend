@@ -32,5 +32,6 @@ export { default as Loading } from "./feedback/Loading";
 
 // 읽기만 하는 표시. WarmthBar는 옷의 따뜻함을 보여 주기만 한다.
 export { default as WarmthBar } from "./display/WarmthBar";
+export { default as WinterTag } from "./display/WinterTag";
 export { default as StatusBadge } from "./display/StatusBadge";
 export { default as Tag } from "./display/Tag";
