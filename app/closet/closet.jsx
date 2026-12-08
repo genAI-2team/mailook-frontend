@@ -7,9 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getClothes, updateClothesStorage } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar } from "@/components/common";
+import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar, WinterTag } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
-import { cloToLevel, isPartialWarmth, winterItemLabel } from "@/utils/warmth";
+import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
 
 const { CARRY_ITEM } = CLOTHES_CATEGORY;
@@ -193,21 +193,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다(값이 없으면 빈 줄). */}
           <div className="flex h-5 items-center">
             {showsWarmth && !isPartialWarmth(item.category) && <WarmthBar level={cloToLevel(item.clo)} />}
-            {isPartialWarmth(item.category) && item.winterItem != null && (
-              <span className="inline-flex h-5 items-center gap-1 rounded-[5px] bg-bg-2 px-1.5 text-ink">
-                {item.winterItem && (
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                    strokeLinecap="round" strokeLinejoin="round" className="size-3 shrink-0 text-sub">
-                    {/* 눈 결정: 가지 달린 축 하나를 60°씩 돌려 세 번 그린다. */}
-                    {[0, 60, -60].map((angle) => (
-                      <path key={angle} transform={`rotate(${angle} 12 12)`}
-                        d="M12 2.5v19M9.8 4.3 12 6.5l2.2-2.2M9.8 19.7l2.2-2.2 2.2 2.2" />
-                    ))}
-                  </svg>
-                )}
-                {winterItemLabel(item.winterItem)}
-              </span>
-            )}
+            {isPartialWarmth(item.category) && <WinterTag winterItem={item.winterItem} />}
           </div>
           <p className="flex items-center gap-1">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="size-3 shrink-0">
