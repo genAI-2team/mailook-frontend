@@ -69,7 +69,7 @@ function WearHistoryRow({ record }) {
       </div>
       <div className="col-start-2 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto">
         {canFeedback ? (
-          <Button href={`/feedback?wearRecordId=${record.wearRecordId}&date=${record.wornDate}`} variant="primary" size="sm" className="px-3!">
+          <Button href={`/feedback?wearRecordId=${record.wearRecordId}&date=${record.wornDate}`} variant="primary" size="sm" pad="tight">
             피드백 남기기
           </Button>
         ) : (

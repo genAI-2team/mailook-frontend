@@ -1,8 +1,9 @@
 "use client";
 
 import { getClosetErrorMessage } from "../getClosetErrorMessage";
+import { listHref, readListQuery } from "../listQuery";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createStorageLocation,
@@ -17,13 +18,15 @@ const MAX_NAME_LENGTH = 30;
 
 export default function StorageLocationsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { category, page } = readListQuery(searchParams);
   const { user, isRestoring, authError } = useAuth();
 
   return (
     <main className="mx-auto flex w-full max-w-300 flex-1 flex-col px-5 pt-8 pb-12 sm:px-10">
       <div className="flex w-full max-w-180 flex-col gap-6">
       <header className="flex flex-col gap-2">
-      <BackLink href="/closet">내 옷장</BackLink>
+      <BackLink href={listHref(category, page)}>내 옷장</BackLink>
         <h1 className="text-[28px] font-bold text-ink">보관 위치 관리</h1>
         <p className="text-sm text-sub">추천할 때 옷을 어디서 꺼내면 되는지 함께 알려드려요.</p>
       </header>
@@ -160,8 +163,8 @@ function StorageLocations() {
                   <span className="text-xs text-sub">기본 항목</span>
                 ) : (
                   <div className="flex items-center gap-1">
-                    <Button variant="text" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
-                    <Button variant="danger" size="sm" className="h-10! px-3! text-[13px]" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
+                    <Button variant="text" size="list" disabled={saving} onClick={() => openRename(location)}>이름 바꾸기</Button>
+                    <Button variant="danger" size="list" disabled={saving} onClick={() => openDelete(location)}>삭제</Button>
                   </div>
                 )}
               </li>

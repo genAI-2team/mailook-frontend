@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getClothes } from "@/api/clothesApi";
 import { createWearRecord, getTodayWearRecord } from "@/api/wearRecordApi";
-import { AlertBox, BackLink, Button, Chip, EmptyState, Loading, WarmthBar, WinterTag, useToast } from "@/components/common";
+import { AlertBox, BackLink, Button, Chip, EmptyState, Loading, SeasonTag, WarmthBar, useToast } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 
@@ -73,7 +73,7 @@ function ClothesPickCard({ item, picked, onToggle }) {
         {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다. */}
         <span className="flex h-5 items-center">
           {isPartialWarmth(item.category)
-            ? <WinterTag winterItem={item.winterItem} />
+            ? <SeasonTag seasonUse={item.seasonUse} />
             : item.clo != null && <WarmthBar level={cloToLevel(item.clo)} />}
         </span>
         <span className="truncate text-xs text-sub">{item.storageLocationName ?? "지정 없음"}</span>
@@ -232,7 +232,7 @@ export default function WearNew() {
                   <span className="min-w-0 truncate">
                     <span className="text-sub">{categoryLabel(item.category)}</span> · {item.name}
                   </span>
-                  <Button variant="text" size="sm" className="font-normal! text-sub!" disabled={locked}
+                  <Button variant="muted" size="sm" disabled={locked}
                     onClick={() => toggle(item.clothesId)} aria-label={`${item.name} 빼기`}>
                     빼기
                   </Button>
