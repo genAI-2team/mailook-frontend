@@ -6,9 +6,9 @@ import { classifyClothes, createStorageLocation, getStorageLocations } from "@/a
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker,
+  AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, SeasonPicker, Segmented, Select, Stepper, WarmthPicker,
 } from "@/components/common";
-import { cloToLevel, hasWinterChoice, isPartialWarmth, levelToClo, partialWarmthChanges } from "@/utils/warmth";
+import { cloToLevel, hasSeasonChoice, isPartialWarmth, levelToClo, partialWarmthChanges, SEASON_USE } from "@/utils/warmth";
 import {
   CLOTHES_CATEGORIES,
   CLOTHES_CATEGORY,
@@ -41,11 +41,6 @@ const LAYERABLE_OPTIONS = [
   { value: false, label: "단독으로 입음" },
   { value: true, label: "겹쳐 입기 가능" },
 ];
-// 액세서리·양말·신발은 clo가 작아 따뜻한 정도 막대 대신 방한용 여부를 고른다.
-const WINTER_ITEM_OPTIONS = [
-  { value: false, label: "일반" },
-  { value: true, label: "방한용" },
-];
 const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 const NO_STORAGE_LOCATION = { value: "", label: "지정 없음" };
 
@@ -56,7 +51,7 @@ const SMALL_CLASSIFICATION_PHOTO_BYTES = 160 * 1024;
 
 // AI가 채우는 항목. 등록 때 사용자가 AI 값을 고쳤는지 비교할 때도 쓴다.
 export const CLASSIFIED_FIELDS = [
-  "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable", "winterItem",
+  "name", "category", "subType", "material", "clo", "breathability", "neckCover", "layerable", "seasonUse",
 ];
 
 function isUpperBodyCategory(category) {
@@ -75,7 +70,7 @@ export function emptyClothesForm() {
     breathability: BREATHABILITY_OPTIONS[0].value,
     neckCover: false,
     layerable: false,
-    winterItem: false,
+    seasonUse: SEASON_USE.NORMAL,
     storageLocationId: NO_STORAGE_LOCATION.value,
     storageStatus: DEFAULT_STORAGE_STATUS,
     tags: [],
@@ -94,7 +89,7 @@ export function clothesFormFromDetail(detail) {
     breathability: detail.breathability ?? BREATHABILITY_OPTIONS[0].value,
     neckCover: detail.neckCover ?? false,
     layerable: detail.layerable ?? false,
-    winterItem: detail.winterItem ?? false,
+    seasonUse: detail.seasonUse ?? SEASON_USE.NORMAL,
     storageLocationId: String(detail.storageLocationId ?? ""),
     storageStatus: detail.storageStatus ?? DEFAULT_STORAGE_STATUS,
     tags: detail.tags ?? [],
@@ -115,7 +110,7 @@ export function toClothesInfo(form) {
     breathability: isCarryItem ? null : form.breathability,
     neckCover: isUpperBody && form.neckCover,
     layerable: isUpperBody && form.layerable,
-    winterItem: isPartialWarmth(form.category) ? Boolean(form.winterItem) : null,
+    seasonUse: isPartialWarmth(form.category) ? (form.seasonUse ?? SEASON_USE.NORMAL) : null,
   };
 }
 
@@ -199,6 +194,7 @@ export default function ClothesForm({
   onSubmit,
   onClassifyingChange,
   onDelete,
+  cancelHref = "/closet",
 }) {
   const isEdit = mode === "edit";
   const text = TEXT[isEdit ? "edit" : "create"];
@@ -334,23 +330,23 @@ export default function ClothesForm({
         neckCover: upper ? previous.neckCover : false,
         layerable: upper ? previous.layerable : false,
         // 양말·신발·액세서리로 바꾸면 보온값도 새 종류의 기준값으로 맞춘다.
-        ...partialWarmthChanges(category, subType, previous.winterItem),
+        ...partialWarmthChanges(category, subType, previous.seasonUse),
       };
     });
   }
 
   function changeSubType(value) {
     const subType = value === CUSTOM_SUB_TYPE ? "" : value;
-    updateFields({ subType, ...partialWarmthChanges(form.category, subType, form.winterItem) });
+    updateFields({ subType, ...partialWarmthChanges(form.category, subType, form.seasonUse) });
   }
 
   function changeWarmth(warmth) {
     updateFields({ warmth, clo: Number(levelToClo(warmth).toFixed(2)) });
   }
 
-  // 양말·신발·액세서리는 방한용/일반을 바꾸면 보온값(clo)도 그 기준값으로 바꾼다.
-  function changeWinterItem(winterItem) {
-    updateFields(partialWarmthChanges(form.category, form.subType, winterItem));
+  // 양말·신발·액세서리는 계절 용도를 바꾸면 보온값(clo)도 그 기준값으로 바꾼다.
+  function changeSeasonUse(seasonUse) {
+    updateFields(partialWarmthChanges(form.category, form.subType, seasonUse));
   }
 
   function toggleOccasion(occasion) {
@@ -408,7 +404,7 @@ export default function ClothesForm({
         breathability: result.breathability ?? BREATHABILITY_OPTIONS[0].value,
         neckCover: Boolean(result.neckCover),
         layerable: Boolean(result.layerable),
-        winterItem: Boolean(result.winterItem),
+        seasonUse: result.seasonUse ?? SEASON_USE.NORMAL,
       };
       // 사진을 새로 올리면 직접 고친 값도 전부 새 AI 값으로 덮어쓴다.
       editedFields.current.clear();
@@ -612,15 +608,9 @@ export default function ClothesForm({
 
         {!isCarryItem && (
           <>
-            {isPartialWarmth(form.category) ? (hasWinterChoice(form.subType) && (
-              <div className="py-2">
-                <p className="mb-1.5 text-[13px] font-medium">보온</p>
-                <Segmented label="보온" options={WINTER_ITEM_OPTIONS} value={form.winterItem}
-                  onChange={changeWinterItem} />
-                <p className="mt-1.5 text-xs text-sub">
-                  액세서리 · 양말 · 신발은 두께 대신 방한용인지로 구분해요. 장갑·울 머플러·털 부츠처럼 추위를 막는 거라면 방한용이에요.
-                </p>
-              </div>
+            {isPartialWarmth(form.category) ? (hasSeasonChoice(form.subType) && (
+              <SeasonPicker value={form.seasonUse} onChange={changeSeasonUse}
+                hint="여름용은 겨울에 추천 받지 않고, 방한용은 여름에 추천 받지 않아요." />
             )) : (
               <WarmthPicker value={form.warmth} onChange={changeWarmth} hint={text.warmthHint} />
             )}
@@ -735,7 +725,7 @@ export default function ClothesForm({
             <Button variant="danger" pad="none" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
           )}
           <div className="ml-auto flex gap-2">
-            <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
+            <Button onClick={() => router.push(cancelHref)} variant="secondary">취소</Button>
             <Button onClick={save} disabled={saving || loadingLocations || submitDisabled}>
               {saving ? "저장 중…" : submitLabel}
             </Button>

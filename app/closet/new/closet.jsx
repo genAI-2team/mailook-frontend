@@ -2,11 +2,12 @@
 
 import ClothesForm, { CLASSIFIED_FIELDS, emptyClothesForm, toClothesInfo, toStorageLocationId } from "../ClothesForm";
 import PhotoClassificationLoading from "../PhotoClassificationLoading";
+import { listHref, readListQuery } from "../listQuery";
 
 import { createClothes } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
 import { useLayoutEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BackLink, useToast } from "@/components/common";
 
 export default function ClothesRegistrationPage() {
@@ -34,6 +35,10 @@ export default function ClothesRegistrationPage() {
 
 function ClothesRegistration() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { category, page } = readListQuery(searchParams);
+  // 취소·뒤로는 보던 목록으로 돌아간다. 등록한 뒤에는 새 옷이 보이도록 전체 1쪽으로 간다.
+  const backHref = listHref(category, page);
   const { user, isRestoring } = useAuth();
   const { showToast } = useToast();
   const [classifying, setClassifying] = useState(false);
@@ -68,7 +73,7 @@ function ClothesRegistration() {
       className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-5 pt-8 pb-14 sm:px-10">
       <PhotoClassificationLoading open={classifying} />
       <header className="flex flex-col gap-2">
-        <BackLink href="/closet">내 옷장</BackLink>
+        <BackLink href={backHref}>내 옷장</BackLink>
         <h1 className="text-[28px] font-bold text-ink">옷 등록</h1>
       </header>
       <ClothesForm
@@ -78,6 +83,7 @@ function ClothesRegistration() {
         submitDisabled={isRestoring}
         onSubmit={register}
         onClassifyingChange={setClassifying}
+        cancelHref={backHref}
       />
     </main>
   );
