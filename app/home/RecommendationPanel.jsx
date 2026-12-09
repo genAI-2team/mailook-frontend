@@ -7,6 +7,7 @@ import { Button, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth, winterItemLabel } from "@/utils/warmth";
 import s from "./Home.module.css";
+import { settingsChanged } from "./recommendationChanges";
 
 async function withWarmth(recommendation, signal) {
   if (!recommendation) return null;
@@ -21,13 +22,14 @@ async function withWarmth(recommendation, signal) {
   return { ...recommendation, items };
 }
 
-export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds }) {
+export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, onChangesApplied }) {
   const [recommendation, setRecommendation] = useState(null);
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
   const pending = useRef(false);
   const generation = useRef(null);
+  const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,6 +38,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       .then((data) => {
         if (controller.signal.aborted) return;
         setRecommendation(data);
+        setAppliedSettings((previous) => ({ ...previous, unwell: data?.unwell ?? null }));
         setStatus("ready");
       })
       .catch(() => {
@@ -48,22 +51,26 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
 
   useEffect(() => () => generation.current?.abort(), []);
 
-  async function generate() {
-    if (pending.current) return;
+  async function generate(forceNew = false) {
+    if (pending.current || !settingsReady || status === "loading") return;
     pending.current = true;
     const controller = new AbortController();
     generation.current = controller;
     setStatus("generating");
     setMessage("");
+    // Keep the exact submitted settings: edits made during generation remain unapplied.
+    const submitted = { situation, unwell, todayPlaceIds: [...(todayPlaceIds || [])] };
     try {
       const data = await api.post("/home/recommendation", {
-        recommendationId: recommendation?.situation === situation && recommendation?.unwell === unwell
+        recommendationId: !forceNew && recommendation?.situation === situation && recommendation?.unwell === unwell
           ? recommendation.recommendationId : undefined,
         situation, unwell, todayPlaceIds,
       }, { baseURL: "", signal: controller.signal, timeout: 180000 });
       const enriched = await withWarmth(data, controller.signal);
       if (!controller.signal.aborted) {
         setRecommendation(enriched);
+        setAppliedSettings(submitted);
+        onChangesApplied?.();
         setStatus("ready");
       }
     } catch (error) {
@@ -79,9 +86,16 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   const busy = status === "loading" || status === "generating";
   const wear = recommendation?.items.filter((item) => item.role === "WEAR") || [];
   const bring = recommendation?.items.filter((item) => item.role === "BRING") || [];
+  const showChangeNotice = routeChanged || settingsChanged(
+    { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
+  );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy}>
     <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" href="/closet">내 옷장 보기</Button></div>
+    {showChangeNotice && <div className={s.changeNotice}>
+      <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
+      <Button type="button" size="sm" disabled={busy || !settingsReady} onClick={() => generate(true)}>{status === "generating" ? "추천 중…" : "새로 추천받기"}</Button>
+    </div>}
     {status === "loading" && <p className={s.note} role="status">오늘의 추천을 불러오고 있어요.</p>}
     {status === "error" && <Button variant="text" onClick={() => {
       setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
@@ -101,6 +115,6 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     {bring.length > 0 && <section className={s.bring}><h2>챙겨 가면 좋아요</h2>{bring.map((item) => <div className={s.bringItem} key={item.clothesId}><div><Button variant="text" href={`/closet/${item.clothesId}`}>{item.name}</Button><span>{item.storageLocationName || "지정 없음"}</span></div><p>{item.reason}</p></div>)}</section>}
     {message && <p className={s.note} role="alert">{message}</p>}
     {status === "generating" && <p className={s.note} role="status">옷장과 날씨를 확인해 추천을 만들고 있어요. 잠시 기다려 주세요.</p>}
-    <div className={s.actions}><Button variant="text" href="/wear/new">직접 기록하기</Button><Button disabled={busy || status === "error" || !settingsReady} onClick={generate}>{status === "generating" ? "추천 중…" : recommendation ? "다른 조합 보기" : "추천 시작"}</Button></div>
+    <div className={s.actions}><Button variant="text" href="/wear/new">직접 기록하기</Button><Button disabled={busy || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : recommendation ? "다른 조합 보기" : "추천 시작"}</Button></div>
   </section>;
 }
