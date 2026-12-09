@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, Chip, Toggle, Tag } from "@/components/common";
 import s from "./Home.module.css";
 import RecommendationPanel from "./RecommendationPanel";
+import BringItems from "./BringItems";
 import TodayRouteModal from "./TodayRouteModal";
 import useHomePlaces from "./useHomePlaces";
 import useHomeWeather from "./useHomeWeather";
@@ -46,6 +47,7 @@ function WeatherCard({ place, weather, label, status }) {
 export default function HomePreview({ dateLabel, dateTime }) {
   const router = useRouter();
   const [situation, setSituation] = useState(null);
+  const [bringRecommendation, setBringRecommendation] = useState(null);
   const [unwell, setUnwell] = useState(false);
   const [unwellRequest, setUnwellRequest] = useState({ status: "loading", message: "" });
   const [unwellLoadAttempt, setUnwellLoadAttempt] = useState(0);
@@ -115,7 +117,7 @@ export default function HomePreview({ dateLabel, dateTime }) {
     {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
     {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
     {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
-    <div className={s.columns}><RecommendationPanel routeChanged={routeChanged} onChangesApplied={() => setRouteChanged(false)} key={recommendationRevision} todayPlaceIds={todayPlaceIds ?? destinations.map((place) => place.placeId)} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} /><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
+    <div className={s.columns}><RecommendationPanel onRecommendationChange={setBringRecommendation} routeChanged={routeChanged} onChangesApplied={() => setRouteChanged(false)} key={recommendationRevision} todayPlaceIds={todayPlaceIds ?? destinations.map((place) => place.placeId)} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} /><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
       <div className={s.chips}>{SITUATIONS.map(({ label, code }) => <Chip key={code} selected={situation === code} showCheck onClick={() => setSituation((previous) => previous === code ? null : code)}>{label}</Chip>)}</div>
       <p className={s.note}>기본값은 오늘 가는 장소의 실내/야외 설정으로 정해요.</p>
       <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={handleUnwellChange} disabled={unwellRequest.status !== "ready"} />
@@ -125,7 +127,7 @@ export default function HomePreview({ dateLabel, dateTime }) {
           setUnwellLoadAttempt((attempt) => attempt + 1);
         }}>몸 상태 다시 불러오기</Button>}
       </div>
-    </section></div></div>
+    </section><BringItems recommendation={bringRecommendation} /></div></div>
     {routeModalOpen && <TodayRouteModal todayPlaceIds={todayPlaceIds} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} onClose={() => setRouteModalOpen(false)} onRecommended={async (ids, recommendationRequest) => {
       setRouteChanged(true);
       setRouteModalOpen(false);
