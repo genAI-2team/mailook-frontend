@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getClothes, updateClothesStatus } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, WarmthBar, WinterTag } from "@/components/common";
+import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, SeasonTag, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
@@ -194,7 +194,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
           {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다(값이 없으면 빈 줄). */}
           <div className="flex h-5 items-center">
             {showsWarmth && !isPartialWarmth(item.category) && <WarmthBar level={cloToLevel(item.clo)} />}
-            {isPartialWarmth(item.category) && <WinterTag winterItem={item.winterItem} />}
+            {isPartialWarmth(item.category) && <SeasonTag seasonUse={item.seasonUse} />}
           </div>
           <p className="flex items-center gap-1">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="size-3 shrink-0">
