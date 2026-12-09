@@ -4,8 +4,9 @@ import { getClosetErrorMessage } from "../getClosetErrorMessage";
 import ClothesForm, { clothesFormFromDetail, toClothesInfo, toStorageLocationId } from "../ClothesForm";
 import DeleteClothesDialog from "../DeleteClothesDialog";
 import PhotoClassificationLoading from "../PhotoClassificationLoading";
+import { listHref, readListQuery } from "../listQuery";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getClothesDetail, updateClothes } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
@@ -14,6 +15,10 @@ import { AlertBox, BackLink, Button, EmptyState, Loading } from "@/components/co
 export default function ClothesDetailPage() {
   const router = useRouter();
   const { clothesId } = useParams();
+  const searchParams = useSearchParams();
+  const { category, page } = readListQuery(searchParams);
+  // 취소·뒤로·저장·삭제 뒤에는 보던 목록(카테고리·페이지)으로 돌아간다.
+  const backHref = listHref(category, page);
   const { user, isRestoring, authError } = useAuth();
   const [classifying, setClassifying] = useState(false);
   let content;
@@ -31,7 +36,7 @@ export default function ClothesDetailPage() {
     );
   } else {
     content = <ClothesDetail key={`${user.userId}-${clothesId}`} clothesId={clothesId}
-      setClassifying={setClassifying} />;
+      backHref={backHref} setClassifying={setClassifying} />;
   }
 
   return (
@@ -39,7 +44,7 @@ export default function ClothesDetailPage() {
       className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-5 pt-8 pb-12 sm:px-10">
       <PhotoClassificationLoading open={classifying} />
       <header className="flex flex-col gap-2">
-        <BackLink href="/closet">내 옷장</BackLink>
+        <BackLink href={backHref}>내 옷장</BackLink>
         <h1 className="text-[28px] font-bold text-ink">옷 정보 수정</h1>
       </header>
       {content}
@@ -47,7 +52,7 @@ export default function ClothesDetailPage() {
   );
 }
 
-function ClothesDetail({ clothesId, setClassifying }) {
+function ClothesDetail({ clothesId, backHref, setClassifying }) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -81,10 +86,10 @@ function ClothesDetail({ clothesId, setClassifying }) {
     );
   }
 
-  return <ClothesEdit detail={result.detail} setClassifying={setClassifying} />;
+  return <ClothesEdit detail={result.detail} backHref={backHref} setClassifying={setClassifying} />;
 }
 
-function ClothesEdit({ detail, setClassifying }) {
+function ClothesEdit({ detail, backHref, setClassifying }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -117,7 +122,7 @@ function ClothesEdit({ detail, setClassifying }) {
     }
 
     await updateClothes(detail.clothesId, changes, photoFile);
-    router.push("/closet");
+    router.push(backHref);
   }
 
   return (
@@ -134,13 +139,14 @@ function ClothesEdit({ detail, setClassifying }) {
         onSubmit={save}
         onClassifyingChange={setClassifying}
         onDelete={() => setDeleteOpen(true)}
+        cancelHref={backHref}
       />
       {deleteOpen && (
         <DeleteClothesDialog
           clothesId={detail.clothesId}
           name={detail.name}
           onCancel={() => setDeleteOpen(false)}
-          onDeleted={() => router.replace("/closet")}
+          onDeleted={() => router.replace(backHref)}
         />
       )}
     </>

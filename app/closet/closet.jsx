@@ -11,29 +11,12 @@ import { AlertBox, Button, Chip, EmptyState, Loading, Pagination, StatusBadge, S
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS, STORAGE_STATUS_LABELS } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import DeleteClothesDialog from "./DeleteClothesDialog";
+import { listHref, listQuery, readListQuery } from "./listQuery";
 
 const { CARRY_ITEM } = CLOTHES_CATEGORY;
 const CATEGORIES = Object.keys(CLOTHES_CATEGORIES);
 const PAGE_SIZE = 10;
 
-// 카테고리와 페이지는 주소(?category=&page=)에 둔다.
-// 메뉴의 '내 옷장'(/closet)으로 다시 들어오면 값이 없으니 전체 1쪽부터 보여 준다.
-function readListQuery(searchParams) {
-  const category = searchParams.get("category");
-  const page = Number.parseInt(searchParams.get("page") ?? "", 10);
-  return {
-    category: CATEGORIES.includes(category) ? category : null,
-    page: Number.isInteger(page) && page >= 1 ? page : 1,
-  };
-}
-
-function listHref(category, page) {
-  const params = new URLSearchParams();
-  if (category) params.set("category", category);
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query ? `/closet?${query}` : "/closet";
-}
 
 const HANGER_ICON = (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -68,7 +51,7 @@ function ClothesThumbnail({ imageUrl, name }) {
 }
 
 // 사진, 이름, 보관 위치를 한 카드에 표시한다.
-function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, onDelete }) {
+function ClothesCard({ item, returnQuery, isMenuOpen, onMenuChange, onStorageStatusChange, onDelete }) {
   const router = useRouter();
   const isStored = item.storageStatus === STORAGE_STATUS.STORED;
   const [savingStatus, setSavingStatus] = useState(false);
@@ -101,7 +84,7 @@ function ClothesCard({ item, isMenuOpen, onMenuChange, onStorageStatusChange, on
 
   function openClothesDetail() {
     onMenuChange(null);
-    router.push(`/closet/${item.clothesId}`);
+    router.push(`/closet/${item.clothesId}${returnQuery}`);
   }
 
   // 카드 어디를 눌러도 수정으로 간다. 더보기(…) 메뉴와 그 안의 버튼, 사진 버튼은 각자 처리한다.
@@ -264,7 +247,14 @@ function ClosetList({ category, page }) {
         if (controller.signal.aborted) return;
         // 2026-12-04 변경 후: 페이지 응답의 items와 서버가 제공한 사진 주소를 사용한다.
         const items = Array.isArray(response?.items) ? response.items : [];
-        setListResult({ total: response?.total ?? 0, clothes: items });
+        const listTotal = response?.total ?? 0;
+        // 마지막 쪽의 옷을 지우고 돌아오면 그 쪽이 빌 수 있다. 옷이 남아 있으면 마지막 쪽으로 옮긴다.
+        const lastPage = Math.max(1, Math.ceil(listTotal / PAGE_SIZE));
+        if (items.length === 0 && page > lastPage) {
+          router.replace(listHref(category, lastPage));
+          return;
+        }
+        setListResult({ total: listTotal, clothes: items });
       } catch {
         if (!controller.signal.aborted) setListResult({ error: true });
       }
@@ -273,7 +263,7 @@ function ClosetList({ category, page }) {
     return () => {
       controller.abort();
     };
-  }, [retryCount, category, page]);
+  }, [retryCount, category, page, router]);
 
   // 주소가 바뀌면 ClosetPage가 key로 목록을 새로 만든다. 그래서 여기서는 주소만 바꾼다.
   function selectCategory(nextCategory) {
@@ -311,8 +301,8 @@ function ClosetList({ category, page }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => router.push("/wear/history")} variant="secondary">착용 기록</Button>
-          <Button onClick={() => router.push("/closet/storage")} variant="secondary">보관 위치 관리</Button>
-          <Button onClick={() => router.push("/closet/new")} className="gap-0.5 pr-4! pl-3!">{PLUS_ICON}옷 추가</Button>
+          <Button onClick={() => router.push(`/closet/storage${listQuery(category, page)}`)} variant="secondary">보관 위치 관리</Button>
+          <Button onClick={() => router.push(`/closet/new${listQuery(category, page)}`)} className="gap-0.5 pr-4! pl-3!">{PLUS_ICON}옷 추가</Button>
         </div>
       </div>
 
@@ -340,6 +330,7 @@ function ClosetList({ category, page }) {
               <ClothesCard
                 key={item.clothesId}
                 item={item}
+                returnQuery={listQuery(category, page)}
                 isMenuOpen={openMenuClothesId === item.clothesId}
                 onMenuChange={setOpenMenuClothesId}
                 onStorageStatusChange={changeStorageStatus}

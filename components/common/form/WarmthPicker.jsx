@@ -94,7 +94,7 @@ export default function WarmthPicker({ value = 1, onChange, hint }) {
               </li>
             ))}
           </ul>
-          <p className="text-[11px] text-sub">액세서리·양말·신발은 따뜻한 정도 대신 방한용·일반으로 보여줘요.</p>
+          <p className="text-[11px] text-sub">액세서리·양말·신발은 따뜻한 정도 대신 일반·방한용·여름용으로 보여줘요.</p>
           <p className="text-[11px] text-sub">옷 한 벌 기준이에요. 의복 보온력 표준(ISO·ASHRAE)과 국내 실측 논문 값을 따랐어요.</p>
         </div>
       ) : null}

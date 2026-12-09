@@ -14,10 +14,11 @@ export { default as Stepper, formatDegree } from "./control/Stepper";
 export { default as Pagination } from "./control/Pagination";
 export { default as ChoiceCard } from "./control/ChoiceCard";
 
-// 값을 넣는 칸. WarmthPicker는 따뜻한 정도 입력이고, 표시용 WarmthBar와 다르다.
+// 값을 넣는 칸. WarmthPicker는 따뜻한 정도 입력이고, 표시용 WarmthBar와 다르다. SeasonPicker는 액세서리·양말·신발의 계절 용도 입력이다.
 export { default as Input } from "./form/Input";
 export { default as Select } from "./form/Select";
 export { default as WarningLine } from "./form/WarningLine";
+export { default as SeasonPicker } from "./form/SeasonPicker";
 export { default as WarmthPicker } from "./form/WarmthPicker";
 export { default as Textarea } from "./form/Textarea";
 export { default as PhotoUpload } from "./form/PhotoUpload";

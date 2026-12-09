@@ -6,7 +6,7 @@ import { classifyClothes, createStorageLocation, getStorageLocations } from "@/a
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, Segmented, Select, Stepper, WarmthPicker,
+  AlertBox, Button, Chip, Input, Loading, Modal, PhotoUpload, SeasonPicker, Segmented, Select, Stepper, WarmthPicker,
 } from "@/components/common";
 import { cloToLevel, hasSeasonChoice, isPartialWarmth, levelToClo, partialWarmthChanges, SEASON_USE } from "@/utils/warmth";
 import {
@@ -40,12 +40,6 @@ const NECK_COVER_OPTIONS = [
 const LAYERABLE_OPTIONS = [
   { value: false, label: "단독으로 입음" },
   { value: true, label: "겹쳐 입기 가능" },
-];
-// 액세서리·양말·신발은 clo가 작아 따뜻한 정도 막대 대신 계절 용도를 고른다.
-const SEASON_USE_OPTIONS = [
-  { value: SEASON_USE.SUMMER, label: "여름용" },
-  { value: SEASON_USE.NORMAL, label: "일반" },
-  { value: SEASON_USE.WINTER, label: "방한용" },
 ];
 const CUSTOM_SUB_TYPE = "기타(직접 입력)";
 const NO_STORAGE_LOCATION = { value: "", label: "지정 없음" };
@@ -200,6 +194,7 @@ export default function ClothesForm({
   onSubmit,
   onClassifyingChange,
   onDelete,
+  cancelHref = "/closet",
 }) {
   const isEdit = mode === "edit";
   const text = TEXT[isEdit ? "edit" : "create"];
@@ -614,14 +609,8 @@ export default function ClothesForm({
         {!isCarryItem && (
           <>
             {isPartialWarmth(form.category) ? (hasSeasonChoice(form.subType) && (
-              <div className="py-2">
-                <p className="mb-1.5 text-[13px] font-medium">보온</p>
-                <Segmented label="보온" options={SEASON_USE_OPTIONS} value={form.seasonUse}
-                  onChange={changeSeasonUse} />
-                <p className="mt-1.5 text-xs text-sub">
-                  액세서리·양말·신발은 두께 대신 쓰임새로 구분해요. 장갑·울 머플러·털 부츠는 방한용, 샌들·밀짚모자·페이크삭스는 여름용이에요.
-                </p>
-              </div>
+              <SeasonPicker value={form.seasonUse} onChange={changeSeasonUse}
+                hint="여름용은 겨울에 추천 받지 않고, 방한용은 여름에 추천 받지 않아요." />
             )) : (
               <WarmthPicker value={form.warmth} onChange={changeWarmth} hint={text.warmthHint} />
             )}
@@ -736,7 +725,7 @@ export default function ClothesForm({
             <Button variant="danger" pad="none" disabled={saving} onClick={onDelete}>이 옷 삭제</Button>
           )}
           <div className="ml-auto flex gap-2">
-            <Button onClick={() => router.push("/closet")} variant="secondary">취소</Button>
+            <Button onClick={() => router.push(cancelHref)} variant="secondary">취소</Button>
             <Button onClick={save} disabled={saving || loadingLocations || submitDisabled}>
               {saving ? "저장 중…" : submitLabel}
             </Button>
