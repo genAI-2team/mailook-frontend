@@ -465,7 +465,7 @@ function FeedbackForm({ queryWearRecordId, queryDate }) {
             label="더 남기고 싶은 말"
             maxLength={200}
             rows={3}
-            hint="AI가 내 성향을 정리할 때 참고해요."
+            hint="AI가 내 체질과 옷 입는 습관을 정리할 때 참고해요."
             placeholder="예: 점심시간에 밖에서 줄을 오래 서 있었어요"
             value={memo}
             onChange={(event) => setMemo(event.target.value)}

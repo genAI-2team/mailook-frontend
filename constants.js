@@ -117,7 +117,7 @@ export const SIGNUP_LIMITS = { EMAIL: 50, PASSWORD: 20, NICKNAME: 50 };
 export const SIGNUP_STEPS = [
   { id: "account", label: "1 계정" },
   { id: "info", label: "2 기본 정보" },
-  { id: "preference", label: "3 내 성향" },
+  { id: "preference", label: "3 내 체질" },
 ];
 export const OccasionTag = {
   OUTING: "외출복",
