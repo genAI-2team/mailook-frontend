@@ -24,11 +24,17 @@ export default function HomePage() {
   return (
     <Suspense fallback={
       <main className={styles.main}>
-        <Loading
-          variant="cards"
-          title="오늘 날씨에 맞는 조합을 고르고 있어요"
-          message="날씨와 내 옷장을 함께 보고 있어요."
-        />
+        <div className={styles.columns}>
+          <div className={styles.recommendationLoading}>
+            <Loading
+              variant="cards"
+              overlay
+              count={8}
+              title="오늘 날씨에 맞는 조합을 고르고 있어요"
+              message="날씨와 내 옷장을 함께 보고 있어요."
+            />
+          </div>
+        </div>
       </main>
     }>
       <HomeContent />

@@ -422,8 +422,8 @@ export default function Profile() {
   return (
     <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
       <header className="flex flex-col gap-1">
-        <h1 className="m-0 text-[28px] font-bold text-ink">마이페이지</h1>
-        <p className="m-0 text-sm text-sub">피드백이 쌓일수록 추천이 정확해져요.</p>
+        <h1 className="m-0 text-[28px] font-bold text-ink">내 설정</h1>
+        <p className="m-0 text-sm text-sub">추천에 쓰이는 내 정보를 확인하고 고칠 수 있어요.</p>
       </header>
 
       {summarizing ? (
@@ -634,7 +634,7 @@ export default function Profile() {
               <span className="text-xs text-sub">집과 활동 장소 · 요일·시간</span>
               <span className="text-[15px] font-medium text-ink">장소와 일정은 장소 설정에서 고쳐요</span>
             </div>
-            <Button variant="text" size="sm" href="/places">수정</Button>
+            <Button variant="text" size="sm" href="/places?returnTo=/profile">수정</Button>
           </div>
           {SETTING_FIELDS.map((field, index) => (
             <div

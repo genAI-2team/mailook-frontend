@@ -332,7 +332,7 @@ function PersonalPreview({ items, actions }) {
       <section aria-label="착용 이미지 만드는 중" aria-live="polite"
         className="flex min-h-119 flex-col items-center justify-center gap-3.5 rounded-2xl bg-bg-2 px-5 text-center">
         {/* 생성 API는 진행률을 주지 않아서, 사진 분석 중 화면과 같은 스피너를 쓴다. */}
-        <span aria-hidden="true" className="size-9 rounded-full border-[3px] border-line border-t-brand motion-safe:animate-spin" />
+        <span aria-hidden="true" className="size-7 rounded-full border-[3px] border-line border-t-brand motion-safe:animate-spin" />
         <div className="flex flex-col gap-1">
           <p className="text-base font-bold text-ink">착용 이미지를 만들고 있어요</p>
           <p className="text-[13px] leading-relaxed text-sub">

@@ -1,7 +1,7 @@
 export const MENUS = [
   { key: "home", label: "오늘의 옷차림", href: "/" },
   { key: "closet", label: "내 옷장", href: "/closet" },
-  { key: "profile", label: "마이페이지", href: "/profile" },
+  { key: "profile", label: "내 설정", href: "/profile" },
 ];
 
 const CLOSET_ROOTS = ["/closet", "/preview", "/wear"];

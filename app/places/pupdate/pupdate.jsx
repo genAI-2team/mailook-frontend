@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { useRouter } from "next/navigation";
 import { BackLink, Button, Chip, ConfirmModal, EmptyState, Input, Modal, Segmented } from "@/components/common";
 import { PLACE_TYPE, PLACE_ENVIRONMENT, PLACE_DAYS, PLACE_ENVIRONMENTS, PLACE_INDOOR_TEMPS } from "@/constants";
 import { useAuth } from "@/app/context/AuthContext";
@@ -44,7 +45,8 @@ function findOverlap(input, places, selectedId) {
   return null;
 }
 
-export default function PlaceUpdate() {
+export default function PlaceUpdate({ returnTo = "/" }) {
+  const router = useRouter();
   // 1. 공통 로그인 정보를 받는다. 계정이 바뀌면 key를 바꿔 이전 회원의 화면 상태를 폐기한다.
   const { user, isRestoring } = useAuth();
   return <Editor key={user?.userId ?? "guest"} user={user} isRestoring={isRestoring} />;
@@ -108,6 +110,12 @@ function Editor({ user, isRestoring }) {
     const controller = new AbortController();
     getMyPlaces({ userId: user.userId, signal: controller.signal }).then((items) => {
       if (controller.signal.aborted) return;
+      // [2026-12-10] 집이 없으면 이 화면에서는 집을 만들 수 없으니(활동 장소 추가만 있음) 가입용 장소 보완 화면으로 보낸다.
+      // 저장 후에는 들어온 곳(내 설정이면 /profile)으로 돌아간다.
+      if (!items.some((place) => place.placeType === PLACE_TYPE.HOME)) {
+        router.replace(`/places?mode=complete-places&returnTo=${encodeURIComponent(returnTo)}`);
+        return;
+      }
       setPlaces(items);
       populate(items.find((place) => place.placeType === PLACE_TYPE.HOME) ?? items[0]);
       setLoaded(true);
@@ -299,7 +307,7 @@ function Editor({ user, isRestoring }) {
   // 9. 같은 화면에서 HOME/활동 장소를 구분한다. HOME은 삭제 버튼 대신 안내문을 표시한다.
   return <main className={styles.page} data-screen-id="placeUpdate" lang="ko">
     <header className={styles.heading}>
-      <BackLink href="/profile">마이페이지</BackLink>
+      <BackLink href="/profile">내 설정</BackLink>
       <h1>장소·일정 설정</h1>
       <p className={styles.lead}>활동 장소마다 가는 요일과 시간을 정하면, 그날 들르는 곳을 시간 순서대로 이어 동선과 날씨를 계산해요.</p>
     </header>

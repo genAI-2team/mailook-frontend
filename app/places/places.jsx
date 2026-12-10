@@ -14,6 +14,7 @@ import PlaceIcon from "./PlaceIcon";
 import { PLACE_TYPE, PLACE_ENVIRONMENT, INDOOR_TEMP } from "@/constants";
 // [신규 — 2026-11-27] 가입 화면에서 설정한 회원 정보를 공통 Context로 받는다.
 import { useAuth } from "@/app/context/AuthContext";
+import { getPreference } from "@/api/preference";
 // [변경 전 — 2026-11-27] import { saveSignupPlaces } from "../../../api/placeApi";
 // [변경 전 — 2026-11-27] user 패키지 InfoController의 등록 API를 사용했다.
 // [변경 전 — 2026-11-28] import { saveInfo } from "@/api/infoApi";
@@ -25,7 +26,7 @@ import { DAYS, ENVIRONMENTS, INDOOR_TEMPS, validatePlaces, buildPlacesPayload, s
 // [신규 — 2026-11-28] 시·분은 목록 선택과 직접 입력을 지원하고, 시계는 브라우저 시간 선택창을 연다.
 /** 회원가입 두 번째 단계. 집과 활동 장소의 기본 정보를 입력하는 화면이다. */
 // [변경 전 — 2026-11-28] export default function Info() {
-export default function Places({ returnToHome = false }) {
+export default function Places({ returnToHome = false, returnTo = "/" }) {
   const router = useRouter();
   // [2026-12-01] HOME 보완 등록에서 브라우저 뒤로가기도 메인으로 보낸다.
   useEffect(() => {
@@ -33,10 +34,10 @@ export default function Places({ returnToHome = false }) {
     if (!window.history.state?.mailookPlaceCompletion) {
       window.history.pushState({ ...window.history.state, mailookPlaceCompletion: true }, "", window.location.href);
     }
-    const goHome = () => router.replace("/");
+    const goHome = () => router.replace(returnTo);
     window.addEventListener("popstate", goHome);
     return () => window.removeEventListener("popstate", goHome);
-  }, [returnToHome, router]);
+  }, [returnToHome, returnTo, router]);
   const { user, isRestoring } = useAuth();
 
   // [?? ?] ??? ? trace ?? useEffect?? ?? ?? ??? ????.
@@ -270,8 +271,12 @@ export default function Places({ returnToHome = false }) {
       // [변경 후 — 2026-11-28] POST /api/places/signup → PlaceController.insert
       await saveSignupPlaces(buildPlacesPayload(input, positions));
       // 기존 회원의 장소 보완은 메인으로, 신규 가입은 원래 성향 입력 단계로 이동한다.
-      if (returnToHome) router.replace("/");
-      else router.push("/signup/preference");
+      // [2026-12-10] 기존 회원 보완 등록도 체질이 없으면 체질 단계로 보낸다(가입 순서: 장소 → 체질). 있으면 들어온 곳으로 돌아간다.
+      if (returnToHome) {
+        const hasPreference = await getPreference().then(() => true).catch((error) => error.response?.status !== 404);
+        if (hasPreference) router.replace(returnTo);
+        else router.replace("/signup/preference");
+      } else router.push("/signup/preference");
     } catch (error) {
       setSaveMessage(error.message);
     } finally {
@@ -393,11 +398,11 @@ export default function Places({ returnToHome = false }) {
             {/* [변경 전 — 2026-11-28] <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button> */}
             {/* [변경 후 — 2026-11-28] 회원 확인이 끝나고 닉네임이 없는 경우에만 이전 버튼을 표시한다. */}
             <div className={styles.actions}>
-              {returnToHome && <Button variant="secondary" disabled={busy} onClick={() => router.replace("/")}>이전</Button>}
+              {returnToHome && <Button variant="secondary" disabled={busy} onClick={() => router.replace(returnTo)}>이전</Button>}
               {!returnToHome && !isRestoring && !user?.nickname && (
                 <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button>
               )}
-              <Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : returnToHome ? "저장하고 메인으로" : "저장하고 다음"}</Button>
+              <Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : returnToHome ? (returnTo === "/" ? "저장하고 메인으로" : "저장하고 돌아가기") : "저장하고 다음"}</Button>
             </div>
           </form>
         </section>

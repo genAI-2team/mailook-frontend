@@ -10,6 +10,7 @@ import useHomePlaces from "./useHomePlaces";
 import useHomeWeather from "./useHomeWeather";
 import { skyLabel, weatherNumber } from "./weatherDisplay";
 import { getUserSetting, updateUnwell } from "@/api/userSetting";
+import { getPreference } from "@/api/preference";
 import { SITUATION_OPTIONS } from "@/constants";
 import WeatherIcon, {toWeatherIconType} from "@/components/weather/WeatherIcon";
 import { useAuth } from "@/app/context/AuthContext";
@@ -77,16 +78,40 @@ export default function HomePreview({ dateLabel, dateTime }) {
   const { home, destinations, error: placesError, loaded: placesLoaded } = useHomePlaces(todayPlaceIds, recommendationRevision, dateTime);
   const weather = useHomeWeather(dateTime, recommendationRevision, destinations.map((place) => place.placeId));
   const peakPlace = destinations.find((place) => String(place.placeId) === String(weather.summary?.peak?.placeId));
-  // 날씨 요약 태그는 그날 특징(일교차·바람)을 보여 준다. 특징이 없는 날만 추운 날/더운 날로 대신한다.
+  // 날씨 요약 태그는 그날 특징(일교차·바람)을 보여 준다. 특징이 없는 날은 '큰 변화 없음'을 둔다.
   const conditionLabels = (weather.summary?.conditions ?? []).map((code) => CONDITION_LABELS[code]).filter(Boolean);
-  const seasonLabel = weather.summary?.season === "COLD" ? "추운 날" : weather.summary?.season === "HOT" ? "더운 날" : null;
-  const summaryTags = conditionLabels.length ? conditionLabels : seasonLabel ? [seasonLabel] : [];
+  const summaryTags = conditionLabels.length ? conditionLabels : ["큰 변화 없음"];
   const { todayWearRecord, wearRecordLoading } = useAuth();
 
   const canShowFeedback =
     !wearRecordLoading &&
     Boolean(todayWearRecord?.wearRecordId) &&
     todayWearRecord.wornDate === dateTime;
+
+  // [2026-12-10] 가입을 끝내지 않은 회원은 홈 대신 빠진 단계로 보낸다(가입 순서: 장소 → 체질).
+  // 집이 없으면 동선·날씨·추천이 모두 비거나 오류가 나고, 체질이 없으면 추천 보정이 없다.
+  // 확인이 끝날 때까지는 홈을 그리지 않아 자동 추천이 먼저 돌지 않게 한다.
+  const [preferenceStatus, setPreferenceStatus] = useState("loading");
+  const missingHome = placesLoaded && !placesError && !home;
+  useEffect(() => {
+    if (missingHome) router.replace("/places?mode=complete-places");
+  }, [missingHome, router]);
+  useEffect(() => {
+    let active = true;
+    getPreference()
+      .then(() => { if (active) setPreferenceStatus("ready"); })
+      .catch((error) => {
+        if (!active) return;
+        if (error.response?.status === 404) {
+          setPreferenceStatus("missing");
+          router.replace("/signup/preference");
+          return;
+        }
+        // 다른 오류는 홈을 막지 않는다. 체질은 추천 쪽에서 기본값으로 다룬다.
+        setPreferenceStatus("ready");
+      });
+    return () => { active = false; };
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -123,6 +148,10 @@ export default function HomePreview({ dateLabel, dateTime }) {
 
   const unwellNotice = unwellRequest.status === "loading" ? "몸 상태를 불러오고 있어요."
     : unwellRequest.status === "saving" ? "몸 상태를 저장하고 있어요." : unwellRequest.message;
+
+  if (!placesLoaded || missingHome || preferenceStatus !== "ready") {
+    return <main className={s.main}><div className={s.columns}><div className={s.recommendationLoading}><Loading variant="cards" overlay count={8} title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." /></div></div></main>;
+  }
 
 
   return <main className={s.main}>
@@ -168,9 +197,9 @@ export default function HomePreview({ dateLabel, dateTime }) {
   </span>
 </div>
 
-    {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
+    {placesError && <AlertBox title="장소 정보를 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." />}
     {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
-    {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
+    {routeRequest.message && <AlertBox title={routeRequest.message} />}
     <div className={s.columns}>
   <RecommendationPanel
     routePending={routeRequest.pending}
@@ -192,7 +221,7 @@ export default function HomePreview({ dateLabel, dateTime }) {
       <div className={s.chips}>{SITUATION_OPTIONS.map(({ label, value }) => <Chip key={value} selected={situation === value} showCheck onClick={() => setSituation((previous) => previous === value ? null : value)}>{label}</Chip>)}</div>
       <p className={s.note}>기본값은 오늘 가는 장소의 실내/야외 설정으로 정해요.</p>
       <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={handleUnwellChange} disabled={unwellRequest.status !== "ready"} />
-        {unwellNotice && <p className={s.note} role={unwellRequest.message ? "alert" : "status"}>{unwellNotice}</p>}
+        {unwellNotice && <p className={unwellRequest.message ? `${s.note} ${s.error}` : s.note} role={unwellRequest.message ? "alert" : "status"}>{unwellNotice}</p>}
         {unwellRequest.status === "error" && <Button variant="text" onClick={() => {
           setUnwellRequest({ status: "loading", message: "" });
           setUnwellLoadAttempt((attempt) => attempt + 1);

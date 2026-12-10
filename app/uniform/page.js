@@ -11,7 +11,7 @@ export default function Page() {
       <h1 className="text-[28px] font-bold text-ink">7 고정 복장 설정, P2</h1>
       <div className="flex flex-wrap gap-3">
         <Button href="/profile" variant="secondary">
-          ‹ 마이페이지
+          ‹ 내 설정
         </Button>
         <Button href="/closet" variant="secondary">
           + 옷장에서 추가
