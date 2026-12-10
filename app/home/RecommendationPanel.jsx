@@ -12,6 +12,17 @@ import s from "./Home.module.css";
 import { settingsChanged } from "./recommendationChanges";
 import ClothesChangePanel from "./ClothesChangePanel";
 
+const CATEGORY_ORDER = [
+  "OUTER",
+  "ONE_PIECE",
+  "TOP",
+  "BOTTOM",
+  "SOCKS",
+  "SHOES",
+  "ACCESSORY",
+  "CARRY_ITEM",
+];
+
 async function withWarmth(recommendation, signal) {
   if (!recommendation) return null;
   const items = await Promise.all(recommendation.items.map(async (item) => {
@@ -194,7 +205,15 @@ useEffect(() => {
   }
 
   const busy = routePending || status === "loading" || status === "generating";
-  const wear = recommendation?.items.filter((item) => item.role === "WEAR") || [];
+  const wear = (recommendation?.items ?? [])
+  .filter((item) => item.role === "WEAR")
+  .sort((a, b) => {
+    const aIndex = CATEGORY_ORDER.indexOf(a.category);
+    const bIndex = CATEGORY_ORDER.indexOf(b.category);
+
+    return (aIndex === -1 ? CATEGORY_ORDER.length : aIndex)
+      - (bIndex === -1 ? CATEGORY_ORDER.length : bIndex);
+  });
   const showChangeNotice = routeChanged || settingsChanged(
     { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
   );
