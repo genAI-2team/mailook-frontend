@@ -5,6 +5,7 @@
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { generateTryOn } from "@/api/bodyPhotoApi";
+import api from "@/api/client";
 import { getClothes, getClothesDetail } from "@/api/clothesApi";
 import { AlertBox, BackLink, Button, CheckItem, ConfirmModal, EmptyState, Loading, PhotoUpload } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS } from "@/constants";
@@ -28,6 +29,11 @@ const OUTFIT_ORDER = [
   CLOTHES_CATEGORY.ACCESSORY,
 ];
 const DEFAULT_PHOTO = "/images/login-outfit.png";
+
+function outfitRank(item) {
+  const index = OUTFIT_ORDER.indexOf(item.category);
+  return index < 0 ? OUTFIT_ORDER.length : index;
+}
 // 착용 이미지 API가 받는 옷 수 상한(BodyPhotoService). 백엔드 상한을 바꾸면 같이 바꾼다.
 const MAX_TRY_ON_ITEMS = 10;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -76,9 +82,9 @@ function PreviewPhoto({ imageUrl }) {
 }
 
 // 격자 칸을 꽉 채우는 카드. 사진 비율과 상관없이 칸 높이가 같다.
-function PreviewItem({ category, name, imageUrl, className = "" }) {
+function PreviewItem({ category, name, imageUrl, className = "", style }) {
   return (
-    <li className={`flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-photo text-center ${className}`}>
+    <li style={style} className={`flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-photo text-center ${className}`}>
       <div className="relative min-h-0 flex-1">
         <PreviewPhoto imageUrl={imageUrl} />
       </div>
@@ -101,43 +107,94 @@ function InfoBox({ title, children }) {
   );
 }
 
-// 조합 미리보기. 옷 수에 맞춰 칸을 나눈다. 3벌 이상이면 첫 옷(보통 아우터)을 두 줄로 크게 둔다.
-function FlatPreview({ items }) {
-  const featureFirst = items.length >= 3;
+// [2026-12-10] 착장 보드. 분류마다 자리를 정해 옷 수와 상관없이 칸이 흐트러지지 않게 한다.
+// 왼쪽 열 아우터(세로 전체), 가운데 열 상의(위)·하의 또는 원피스(아래), 오른쪽 좁은 열 액세서리·양말·신발.
+// 세로는 12칸으로 나눠 1·2·3·4·6벌 모두 고르게 나뉜다. 상의가 두 벌(레이어링)이면 상의 자리를 받은 순서대로 위아래로 나눈다.
+// 없는 분류의 열·자리는 지우고 남은 칸이 늘어난다.
+const BOARD_ROWS = 12;
+const SIDE_CATEGORIES = [CLOTHES_CATEGORY.ACCESSORY, CLOTHES_CATEGORY.SOCKS, CLOTHES_CATEGORY.SHOES];
+
+// 칸 [start, end) 를 count개로 고르게 나눈다. 12의 약수가 아니면 마지막 칸이 남는 줄을 가져간다.
+function splitRows(start, end, count) {
+  const size = Math.floor((end - start) / count);
+  return Array.from({ length: count }, (_, index) => [start + index * size, index === count - 1 ? end : start + (index + 1) * size]);
+}
+
+function boardLayout(items) {
+  const outers = items.filter((item) => item.category === CLOTHES_CATEGORY.OUTER);
+  const tops = items.filter((item) => item.category === CLOTHES_CATEGORY.TOP);
+  const lowers = items.filter((item) => item.category === CLOTHES_CATEGORY.ONE_PIECE || item.category === CLOTHES_CATEGORY.BOTTOM);
+  const sides = items.filter((item) => !outers.includes(item) && !tops.includes(item) && !lowers.includes(item))
+    .sort((a, b) => {
+      const rank = (item) => (SIDE_CATEGORIES.indexOf(item.category) + SIDE_CATEGORIES.length + 1) % (SIDE_CATEGORIES.length + 1);
+      return rank(a) - rank(b);
+    });
+
+  const columns = [];
+  const placed = [];
+  const addColumn = (width, group) => {
+    if (!group.length) return;
+    columns.push(width);
+    return columns.length;
+  };
+  const outerColumn = addColumn("1.3fr", outers);
+  const middleColumn = addColumn("1fr", [...tops, ...lowers]);
+  const sideColumn = addColumn("0.75fr", sides);
+
+  const place = (group, column, start, end) => splitRows(start, end, group.length).forEach(([from, to], index) => {
+    placed.push({ item: group[index], style: { gridColumn: column, gridRow: `${from + 1} / ${to + 1}` } });
+  });
+  if (outerColumn) place(outers, outerColumn, 0, BOARD_ROWS);
+  if (middleColumn) {
+    if (tops.length && lowers.length) {
+      place(tops, middleColumn, 0, BOARD_ROWS / 2);
+      place(lowers, middleColumn, BOARD_ROWS / 2, BOARD_ROWS);
+    } else {
+      place(tops.length ? tops : lowers, middleColumn, 0, BOARD_ROWS);
+    }
+  }
+  if (sideColumn) place(sides, sideColumn, 0, BOARD_ROWS);
+  return { columns: columns.join(" "), placed };
+}
+
+// 조합 미리보기. 왼쪽은 착장 보드, 오른쪽은 추천 이유(있을 때)와 행동 버튼이다.
+function FlatPreview({ items, actions, reason }) {
+  const { columns, placed } = boardLayout(items);
   return (
     <>
       <div className="min-w-0 flex-[2_1_520px]">
-        {/* 프로토타입처럼 줄 높이를 고정한다(작은 칸 204px, 큰 칸은 두 줄). */}
         <ul aria-label="옷 조합"
-          className={`grid gap-3 border-t border-line pt-6 ${items.length <= 2
-            ? "grid-cols-2 auto-rows-80"
-            : "grid-cols-2 auto-rows-45 sm:grid-cols-3 sm:auto-rows-51"}`}>
-          {items.map((item, index) => (
-            <PreviewItem
-              key={item.clothesId}
-              {...item}
-              className={featureFirst && index === 0 ? "col-span-2 row-span-2 sm:col-span-1" : ""}
-            />
+          className="grid h-[360px] gap-2 rounded-2xl border border-line p-3 sm:h-[460px] sm:gap-3"
+          style={{ gridTemplateColumns: columns, gridTemplateRows: `repeat(${BOARD_ROWS}, minmax(0, 1fr))` }}>
+          {placed.map(({ item, style }) => (
+            <PreviewItem key={item.clothesId} {...item} style={style} />
           ))}
         </ul>
       </div>
       <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        <InfoBox>
-          옷장에 등록한 사진으로 조합을 한 화면에 모아 보여줘요.
-          <br />
-          색이나 분위기가 어울리는지 빠르게 확인할 수 있어요.
-        </InfoBox>
-        <div className="flex flex-col gap-2">
-          <Button href="/">이걸로 입을게요</Button>
-          <Button variant="secondary">다른 조합 보기</Button>
-        </div>
+        {reason ? (
+          <InfoBox title="추천 이유">{reason}</InfoBox>
+        ) : (
+          <InfoBox>
+            옷장에 등록한 사진으로 조합을 한 화면에 모아 보여줘요.
+            <br />
+            색이나 분위기가 어울리는지 빠르게 확인할 수 있어요.
+          </InfoBox>
+        )}
+        {actions}
       </aside>
     </>
   );
 }
 
+// [2026-12-10] 지금 화면에 떠 있는 착용 이미지와 같은 사진·같은 조합이면 다시 만들지 않는다(생성 비용·시간 절약).
+// 결과는 화면을 떠나거나 사진을 바꾸면 비워지므로, 막는 기준도 화면에 떠 있는 결과 하나뿐이다(따로 저장하지 않는다).
+function tryOnKey(file, clothesIds) {
+  return `${file.name}:${file.size}:${file.lastModified}|${[...clothesIds].sort((a, b) => a - b).join(",")}`;
+}
+
 // 내 모습으로(베타). 사진 올리기 → 만드는 중 → 결과 세 단계다.
-function PersonalPreview({ items }) {
+function PersonalPreview({ items, actions }) {
   // 조합에서 사진이 있는 옷을 입힌다. 착용 이미지 API 상한(MAX_TRY_ON_ITEMS)까지만 보낸다.
   const selectedItems = items.filter(hasRealPhoto).slice(0, MAX_TRY_ON_ITEMS);
 
@@ -150,6 +207,20 @@ function PersonalPreview({ items }) {
   const [generating, setGenerating] = useState(false);
   const generationRequest = useRef(null);
   const changePhotoInput = useRef(null);
+  // 화면에 떠 있는 결과(renderUrl)를 만든 사진·조합의 키
+  const [renderedKey, setRenderedKey] = useState(null);
+
+  // [2026-12-10] '다른 조합 보기'로 조합이 바뀌어도 올린 사진과 이전 결과는 그대로 둔다.
+  // 결과 위에 '이전 조합' 표시를 붙이고, '다시 만들기'로 같은 사진에 새 조합을 바로 입힌다(사진을 다시 올리지 않음).
+  const currentKey = photo ? tryOnKey(photo.file, selectedItems.map(({ clothesId }) => clothesId)) : null;
+  const staleResult = Boolean(renderUrl) && renderedKey !== currentKey;
+  const itemsKey = selectedItems.map(({ clothesId }) => clothesId).join(",");
+  const [shownItemsKey, setShownItemsKey] = useState(itemsKey);
+  if (shownItemsKey !== itemsKey) {
+    // 이전 조합에서 띄운 안내(이미 만들었어요 등)는 새 조합에 맞지 않아 지운다.
+    setShownItemsKey(itemsKey);
+    setPhotoError("");
+  }
 
   // 화면을 떠나면 진행 중인 요청과 전신 사진·결과 상태를 정리합니다.
   useLayoutEffect(() => {
@@ -182,6 +253,11 @@ function PersonalPreview({ items }) {
   // 진행 중인 요청이 있으면 중복 생성을 막고, 취소할 수 있도록 요청을 보관합니다.
   async function startGeneration() {
     if (generationRequest.current || !photo || !consent || selectedItems.length === 0) return;
+    const doneKey = tryOnKey(photo.file, selectedItems.map(({ clothesId }) => clothesId));
+    if (renderUrl && renderedKey === doneKey) {
+      setPhotoError("이 사진과 조합으로는 이미 만들었어요. 다른 조합이나 사진으로 시도해 주세요.");
+      return;
+    }
     const controller = new AbortController();
     generationRequest.current = controller;
     const { signal } = controller;
@@ -201,6 +277,7 @@ function PersonalPreview({ items }) {
       if (signal.aborted) return;
       setRenderUrl(nextUrl);
       nextUrl = undefined;
+      setRenderedKey(doneKey);
     } catch (error) {
       if (!signal.aborted) setPhotoError(error.message || "착용 이미지를 만들지 못했어요.");
     } finally {
@@ -270,7 +347,7 @@ function PersonalPreview({ items }) {
       <section aria-label="내 모습으로 본 조합" className="flex flex-col gap-5 border-t border-line pt-6 sm:flex-row">
         {/* 오른쪽 목록 높이만큼 늘어나도 사진이 칸을 꽉 채우게 절대 위치로 깐다. */}
         <div className="relative min-h-110 shrink-0 overflow-hidden rounded-xl bg-photo sm:w-80">
-          <span className="absolute top-3.5 left-3.5 z-10 rounded-md bg-white px-2 py-0.5 text-xs font-bold text-ink-2">AI 생성 이미지</span>
+          <span className="absolute top-3.5 left-3.5 z-10 rounded-md bg-white px-2 py-0.5 text-xs font-bold text-ink-2">{staleResult ? "이전 조합 · AI 생성 이미지" : "AI 생성 이미지"}</span>
           {/* 생성 결과는 blob 주소라 next/image로 그리지 않는다. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={renderUrl} alt="AI로 만든 착용 이미지" className="absolute inset-0 h-full w-full object-cover" />
@@ -287,7 +364,8 @@ function PersonalPreview({ items }) {
           </p>
           {photoError && <AlertBox message={photoError} />}
           <div className="mt-auto flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={startGeneration}>다시 만들기</Button>
+            {/* 같은 사진·조합은 다시 만들지 않으므로, 조합이 바뀌었을 때만 버튼을 둔다. */}
+            {staleResult && <Button onClick={startGeneration}>새 조합으로 만들기</Button>}
             <Button variant="secondary" onClick={() => changePhotoInput.current?.click()}>사진 바꾸기</Button>
             <Button variant="danger" onClick={() => setDeleteOpen(true)}>사진 지우기</Button>
           </div>
@@ -350,12 +428,7 @@ function PersonalPreview({ items }) {
           <br />
           실제 핏·색과 다를 수 있어요.
         </InfoBox>
-        {done ? (
-          <div className="flex flex-col gap-2">
-            <Button href="/">이걸로 입을게요</Button>
-            <Button variant="secondary">다른 조합 보기</Button>
-          </div>
-        ) : !generating ? (
+        {done ? actions : !generating ? (
           <>
             {/* 가입 화면의 위치 정보 동의와 같은 CheckItem을 쓴다. */}
             <CheckItem checked={consent} onChange={setConsent}
@@ -389,6 +462,42 @@ export default function PreviewPage() {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [showPersonal, setShowPersonal] = useState(false);
+  // 홈에서 아직 입기 전 추천으로 들어왔을 때만 있다. 있으면 '다른 조합 보기'가 그 추천을 regenerate한다.
+  const [recommendationId, setRecommendationId] = useState(null);
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenerateError, setRegenerateError] = useState("");
+  const [reason, setReason] = useState("");
+
+  // [2026-12-10] 홈의 '다른 조합 보기'와 같은 경로(/home/recommendation → regenerate)로 다른 조합을 받아 바로 보여 준다.
+  async function regenerate() {
+    if (!recommendationId || regenerating) return;
+    setRegenerating(true);
+    setRegenerateError("");
+    try {
+      const data = await api.post("/home/recommendation", { recommendationId: Number(recommendationId) },
+        { baseURL: "", timeout: 180000 });
+      const wear = (data?.items ?? []).filter((item) => item.role === "WEAR");
+      const params = new URLSearchParams();
+      params.append("recommendationId", data.recommendationId);
+      wear.forEach((item) => params.append("clothesId", item.clothesId));
+      window.history.replaceState(null, "", `/preview?${params}`);
+      setRecommendationId(String(data.recommendationId));
+      setResult({ items: [...wear].sort((a, b) => outfitRank(a) - outfitRank(b)) });
+      setReason(data.reason || "");
+    } catch (error) {
+      setRegenerateError(error.response?.data?.message || "다른 조합을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setRegenerating(false);
+    }
+  }
+
+  const actions = recommendationId ? (
+    <div className="flex flex-col gap-2">
+      <Button href="/">이걸로 입을게요</Button>
+      <Button variant="secondary" disabled={regenerating} onClick={regenerate}>{regenerating ? "추천 중…" : "다른 조합 보기"}</Button>
+      {regenerateError ? <p role="alert" className="text-[13px] text-error">{regenerateError}</p> : null}
+    </div>
+  ) : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -398,15 +507,21 @@ export default function PreviewPage() {
       try {
         // [2026-12-10] 홈 추천 조합에서 들어오면 주소의 clothesId(바꾸기 반영된 입는 옷, ?clothesId=1&clothesId=2) 순서대로 보여 준다.
         // useSearchParams는 Suspense 경계가 필요해서, 화면이 뜬 뒤 주소를 직접 읽는다.
-        const clothesIds = new URLSearchParams(window.location.search).getAll("clothesId")
-          .filter((id) => /^[1-9]\d{0,18}$/.test(id));
+        const query = new URLSearchParams(window.location.search);
+        const clothesIds = query.getAll("clothesId").filter((id) => /^[1-9]\d{0,18}$/.test(id));
+        const queryRecommendationId = query.get("recommendationId");
+        if (/^[1-9]\d{0,18}$/.test(queryRecommendationId || "")) {
+          setRecommendationId(queryRecommendationId);
+          // 추천 이유는 오늘 추천에서 가져온다. 다른 추천이거나 못 가져오면 기본 안내를 둔다.
+          api.get("/home/recommendation", { baseURL: "", signal })
+            .then((today) => {
+              if (!signal.aborted && String(today?.recommendationId) === queryRecommendationId) setReason(today.reason || "");
+            })
+            .catch(() => {});
+        }
         if (clothesIds.length) {
           const details = await Promise.all(clothesIds.map((id) => getClothesDetail(id, signal)));
-          const rank = (item) => {
-            const index = OUTFIT_ORDER.indexOf(item.category);
-            return index < 0 ? OUTFIT_ORDER.length : index;
-          };
-          const sorted = details.filter(Boolean).sort((a, b) => rank(a) - rank(b));
+          const sorted = details.filter(Boolean).sort((a, b) => outfitRank(a) - outfitRank(b));
           if (!signal.aborted) setResult({ items: sorted });
           return;
         }
@@ -450,10 +565,10 @@ export default function PreviewPage() {
       <div className="flex flex-wrap items-start gap-x-16 gap-y-8">
         {/* 탭을 바꿔도 만든 착용 이미지가 남도록 두 화면을 모두 그려 두고 숨기기만 한다. */}
         <div className={showPersonal ? "hidden" : "contents"}>
-          <FlatPreview items={result.items} />
+          <FlatPreview items={result.items} actions={actions} reason={reason} />
         </div>
         <div className={showPersonal ? "contents" : "hidden"}>
-          <PersonalPreview items={result.items} />
+          <PersonalPreview items={result.items} actions={actions} />
         </div>
       </div>
     );
