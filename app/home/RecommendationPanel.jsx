@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
-import { getTodayWearRecord } from "@/api/wearRecordApi";
+import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, ConfirmModal, Loading, SeasonTag, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
@@ -27,6 +27,10 @@ async function withWarmth(recommendation, signal) {
 
 export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, routePending = false, onChangesApplied, onRecommendationChange }) {
   const router = useRouter();
+  const {
+  readTodayWearRecord,
+  rememberTodayWearRecord,
+} = useAuth();
   const [recommendation, setRecommendation] = useState(null);
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
@@ -49,7 +53,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       try {
         const [savedRecommendation, todayRecord] = await Promise.all([
           api.get("/home/recommendation", { baseURL: "", signal: controller.signal }),
-          getTodayWearRecord(controller.signal),
+          readTodayWearRecord(),
         ]);
         // 바꾼 옷은 착용 기록에 저장되므로 같은 추천의 오늘 기록에서 복원한다.
         const displayed = savedRecommendation && todayRecord?.recommendationId === savedRecommendation.recommendationId && todayRecord.clothes?.length
@@ -73,7 +77,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     }
     load();
     return () => controller.abort();
-  }, [attempt, onRecommendationChange]);
+  }, [attempt, onRecommendationChange, readTodayWearRecord]);
 
   useEffect(() => () => {
     generation.current?.abort();
@@ -131,6 +135,18 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       }, { baseURL: "", signal: controller.signal });
       if (controller.signal.aborted) return;
       if (!result?.wearRecordId) throw new Error("저장 결과를 확인하지 못했어요. 다시 시도해 주세요.");
+      
+      rememberTodayWearRecord({
+  ...result,
+  recommendationId: recommendation.recommendationId,
+  situation: recommendation.situation,
+  innerTopLevel: recommendation.innerTopLevel ?? "NONE",
+  innerBottomLevel: recommendation.innerBottomLevel ?? "NONE",
+  feedbackDone: false,
+  clothes: recommendation.items.filter(
+    (item) => item.role === "WEAR"
+  ),
+});
       setWearSaved(true);
       setChangingItem(null);
       setConfirmingRecommendation(null);

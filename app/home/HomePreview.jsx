@@ -12,6 +12,7 @@ import { skyLabel, weatherNumber } from "./weatherDisplay";
 import { getUserSetting, updateUnwell } from "@/api/userSetting";
 import { SITUATION_OPTIONS } from "@/constants";
 import WeatherIcon, {toWeatherIconType} from "@/components/weather/WeatherIcon";
+import { useAuth } from "@/app/context/AuthContext";
 
 
 
@@ -80,6 +81,12 @@ export default function HomePreview({ dateLabel, dateTime }) {
   const conditionLabels = (weather.summary?.conditions ?? []).map((code) => CONDITION_LABELS[code]).filter(Boolean);
   const seasonLabel = weather.summary?.season === "COLD" ? "추운 날" : weather.summary?.season === "HOT" ? "더운 날" : null;
   const summaryTags = conditionLabels.length ? conditionLabels : seasonLabel ? [seasonLabel] : [];
+  const { todayWearRecord, wearRecordLoading } = useAuth();
+
+  const canShowFeedback =
+    !wearRecordLoading &&
+    Boolean(todayWearRecord?.wearRecordId) &&
+    todayWearRecord.wornDate === dateTime;
 
   useEffect(() => {
     let active = true;
@@ -123,7 +130,13 @@ export default function HomePreview({ dateLabel, dateTime }) {
     <section className={s.header} aria-labelledby="today-outfit-title"><div>
       <time dateTime={dateTime} className={s.date}>{dateLabel}</time>
       <div className={s.titleRow}><h1 id="today-outfit-title">오늘의 옷차림</h1>
-      </div></div><div className={s.feedback}><span>입고 나갔다 왔다면</span><DraftButton variant="primary" onClick={() => router.push("/feedback")}>피드백 남기기</DraftButton></div>
+
+</div></div>
+      {canShowFeedback && (
+        <div className={s.feedback}><span>입고 나갔다 왔다면</span>
+          <DraftButton variant="primary" onClick={() => router.push("/feedback")}>피드백 남기기</DraftButton>
+          </div>
+      )}    
     </section>
 
 
