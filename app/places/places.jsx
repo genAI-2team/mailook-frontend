@@ -67,7 +67,6 @@ export default function Places({ returnToHome = false }) {
     locateId.current += 1;
     marker.current?.setMap(null);
     marker.current = null;
-    map.current = null;
   }, []);
 
   function showPosition(position) {
