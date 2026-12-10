@@ -93,7 +93,7 @@ const SETTING_FIELDS = [
       { value: SENSITIVITY.NORMAL, label: "추위는 비슷한 편" },
       { value: SENSITIVITY.MORE, label: "추위를 더 타는 편" },
     ],
-    hint: "바꾸면 추위 보정이 이 답에 맞게 다시 시작해요.\n덜 타요 −4° · 비슷해요 0° · 더 타요 +4°\n그 뒤로는 피드백으로 조금씩 고쳐져요.",
+    hint: "바꾸면 추위 보정이 이 답에 맞게 다시 시작해요.\n덜 타요 −2° · 비슷해요 0° · 더 타요 +2°\n그 뒤로는 피드백으로 조금씩 고쳐져요.",
   },
   {
     key: "heatSensitivity",
@@ -104,7 +104,7 @@ const SETTING_FIELDS = [
       { value: SENSITIVITY.NORMAL, label: "더위는 비슷한 편" },
       { value: SENSITIVITY.MORE, label: "더위를 더 타는 편" },
     ],
-    hint: "바꾸면 더위 보정이 이 답에 맞게 다시 시작해요.\n덜 타요 +4° · 비슷해요 0° · 더 타요 −4°\n그 뒤로는 피드백으로 조금씩 고쳐져요.",
+    hint: "바꾸면 더위 보정이 이 답에 맞게 다시 시작해요.\n덜 타요 +2° · 비슷해요 0° · 더 타요 −2°\n그 뒤로는 피드백으로 조금씩 고쳐져요.",
   },
   {
     key: "innerTop",
@@ -283,7 +283,7 @@ export default function Profile() {
           await loadPreferenceParts();
         } catch (error) {
           if (error.response?.status === 401) return;
-          setLoadError(errorMessage(error, "내 성향을 불러오지 못했어요."));
+          setLoadError(errorMessage(error, "내 체질을 불러오지 못했어요."));
         }
       } catch (error) {
         if (error.response?.status === 401) return;
@@ -355,13 +355,13 @@ export default function Profile() {
       await updatePreference(body);
       await loadPreferenceParts();
       cancelEdit();
-      showToast("내 성향을 저장했어요");
+      showToast("내 체질을 저장했어요");
     } catch (error) {
       if (isSummarizingError(error)) {
         setSummarizing(true);
-        setEditMessage("성향을 정리하고 있어요. 정리가 끝나면 다시 저장해 주세요.");
+        setEditMessage("체질을 정리하고 있어요. 정리가 끝나면 다시 저장해 주세요.");
       } else {
-        setEditMessage(errorMessage(error, "내 성향을 저장하지 못했어요."));
+        setEditMessage(errorMessage(error, "내 체질을 저장하지 못했어요."));
       }
     } finally {
       setSaving(false);
@@ -407,7 +407,7 @@ export default function Profile() {
     } catch (error) {
       if (isSummarizingError(error)) {
         setSummarizing(true);
-        setSettingMessage("성향을 정리하고 있어요. 정리가 끝나면 다시 저장해 주세요.");
+        setSettingMessage("체질을 정리하고 있어요. 정리가 끝나면 다시 저장해 주세요.");
       } else {
         setSettingMessage(errorMessage(error, "기본 설정을 저장하지 못했어요."));
       }
@@ -422,26 +422,26 @@ export default function Profile() {
   return (
     <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-10 pt-8 pb-12">
       <header className="flex flex-col gap-1">
-        <h1 className="m-0 text-[28px] font-bold text-ink">내 성향</h1>
+        <h1 className="m-0 text-[28px] font-bold text-ink">마이페이지</h1>
         <p className="m-0 text-sm text-sub">피드백이 쌓일수록 추천이 정확해져요.</p>
       </header>
 
       {summarizing ? (
         <p role="status" className="m-0 rounded-xl bg-bg-2 px-4 py-3 text-sm text-ink-2">
-          성향을 정리하고 있어요. 끝나면 직접 고치기와 기본 설정 수정을 다시 쓸 수 있어요.
+          체질을 정리하고 있어요. 끝나면 직접 고치기와 기본 설정 수정을 다시 쓸 수 있어요.
         </p>
       ) : null}
       {loadError ? <p role="alert" className="m-0 text-sm text-error">{loadError}</p> : null}
 
       {preference ? (
         <section
-          aria-label="AI가 파악한 내 성향"
+          aria-label="AI가 파악한 내 체질"
           className={`flex flex-col gap-5 ${editing ? "rounded-2xl border-2 border-brand px-7 py-6" : "border-t border-line pt-6"}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-3">
               <h2 className="m-0 text-lg font-bold text-ink">
-                {editing ? "내 성향 직접 고치기" : noFeedback ? "지금 내 성향" : "AI가 파악한 내 성향"}
+                {editing ? "내 체질 직접 고치기" : noFeedback ? "지금 내 체질" : "AI가 파악한 내 체질"}
               </h2>
               <span className="text-[13px] text-sub">
                 {noFeedback
@@ -450,7 +450,7 @@ export default function Profile() {
               </span>
             </div>
             {!editing ? (
-              <Button variant="secondary" onClick={startEdit} disabled={summarizing}>내 성향 직접 고치기</Button>
+              <Button variant="secondary" onClick={startEdit} disabled={summarizing}>내 체질 직접 고치기</Button>
             ) : null}
           </div>
 
@@ -600,16 +600,16 @@ export default function Profile() {
       ) : null}
 
       {preference && feedbackCount < SUMMARY_MIN_FEEDBACKS && !editing ? (
-        <section aria-label="AI 성향 준비 중" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-bg-1 p-7">
+        <section aria-label="AI 체질 준비 중" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-bg-1 p-7">
           <div className="flex flex-[1_1_420px] flex-col gap-2">
             <h2 className="m-0 text-lg font-bold text-ink">
-              {noFeedback ? "아직 내 성향을 만들 피드백이 없어요" : `피드백이 ${feedbackCount}건 모였어요`}
+              {noFeedback ? "아직 내 체질을 알아낼 피드백이 없어요" : `피드백이 ${feedbackCount}건 모였어요`}
             </h2>
             <p className="m-0 text-sm leading-relaxed text-sub">
               {noFeedback
                 ? `지금은 가입 때 고른 답(${labelOf(SETTING_FIELDS[1], setting.coldSensitivity)}, ${labelOf(SETTING_FIELDS[2], setting.heatSensitivity)})으로 추천하고 있어요. `
                 : ""}
-              입고 나간 날 저녁에 피드백을 남기면, 피드백이 3건 모이면 AI가 메모와 그날 상황까지 보고 위의 내 성향을 정리해요.
+              입고 나간 날 저녁에 피드백을 남기면, 피드백이 3건 모이면 AI가 메모와 그날 상황까지 보고 위의 내 체질을 정리해요.
             </p>
           </div>
           <div className="flex flex-[0_1_240px] flex-col gap-2">
@@ -648,6 +648,17 @@ export default function Profile() {
               <Button variant="text" size="sm" onClick={() => openSetting(field.key)} disabled={summarizing}>수정</Button>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section aria-label="계정" className="flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="m-0 text-lg font-bold text-ink">계정</h2>
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-bg-1 px-4 py-3.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-xs text-sub">닉네임 · 비밀번호 · 회원 탈퇴</span>
+            <span className="text-[15px] font-medium text-ink">계정 정보는 계정 설정에서 고쳐요</span>
+          </div>
+          <Button variant="text" size="sm" href="/account">수정</Button>
         </div>
       </section>
 

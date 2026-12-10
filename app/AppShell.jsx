@@ -43,7 +43,7 @@ export default function AppShell({ children }) {
         const preference = await getPreference();
         if (cancelled) return;
         if (takeSummaryNotice(user.userId, preference?.summarizedAt)) {
-          showToast("성향 정리가 끝났어요", { href: "/profile", duration: 6000 });
+          showToast("체질 정리가 끝났어요", { href: "/profile", duration: 6000 });
         }
       } catch {
         // 성향이 없거나 조회가 실패하면 안내를 띄우지 않는다.
