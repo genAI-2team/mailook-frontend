@@ -171,8 +171,24 @@ export default function HomePreview({ dateLabel, dateTime }) {
     {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
     {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
     {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
-    <div className={s.columns}><RecommendationPanel routePending={routeRequest.pending} onRecommendationChange={setBringRecommendation} routeChanged={routeChanged} onChangesApplied={() => setRouteChanged(false)} key={recommendationRevision} todayPlaceIds={todayPlaceIds ?? destinations.map((place) => place.placeId)} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready" && placesLoaded && !placesError }
-    /><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
+    <div className={s.columns}>
+  <RecommendationPanel
+    routePending={routeRequest.pending}
+    onRecommendationChange={setBringRecommendation}
+    routeChanged={routeChanged}
+    onChangesApplied={() => setRouteChanged(false)}
+    key={recommendationRevision}
+    todayPlaceIds={todayPlaceIds ?? destinations.map((place) => place.placeId)}
+    situation={situation}
+    unwell={unwell}
+    settingsReady={
+      unwellRequest.status === "ready" && placesLoaded && !placesError
+    }/>
+  <div>
+    <section aria-labelledby="situation-title">
+      <h2 id="situation-title">오늘 상황</h2>
+
+
       <div className={s.chips}>{SITUATION_OPTIONS.map(({ label, value }) => <Chip key={value} selected={situation === value} showCheck onClick={() => setSituation((previous) => previous === value ? null : value)}>{label}</Chip>)}</div>
       <p className={s.note}>기본값은 오늘 가는 장소의 실내/야외 설정으로 정해요.</p>
       <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={handleUnwellChange} disabled={unwellRequest.status !== "ready"} />
