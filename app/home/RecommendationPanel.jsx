@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
 import { getTodayWearRecord } from "@/api/wearRecordApi";
-import { Button, ConfirmModal, Loading, WarmthBar } from "@/components/common";
+import { AlertBox, Button, ConfirmModal, Loading, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth, seasonUseLabel } from "@/utils/warmth";
 import s from "./Home.module.css";
@@ -39,6 +39,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   const selectedIds = useMemo(() => recommendation?.items.map((item) => item.clothesId) ?? [], [recommendation]);
   const pending = useRef(false);
   const generation = useRef(null);
+  const lastGenerationForceNew = useRef(false);
   const saveRequest = useRef(null);
   const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
 
@@ -82,6 +83,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   async function generate(forceNew = false) {
     if (pending.current || saveRequest.current || wearSaved || !settingsReady || status !== "ready") return;
     pending.current = true;
+    lastGenerationForceNew.current = forceNew;
     const controller = new AbortController();
     generation.current = controller;
     setStatus("generating");
@@ -152,9 +154,9 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
       <Button disabled={busy || saving || wearSaved || status !== "ready" || !settingsReady} onClick={() => generate(true)}>{status === "generating" ? "추천 중…" : "새로 추천받기"}</Button>
     </div>}
-    {status === "error" && <Button variant="text" onClick={() => {
+    {status === "error" && <AlertBox title="추천과 오늘 착용 기록을 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={() => {
       setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
-    }}>다시 불러오기</Button>}
+    }} />}
     {!busy && status !== "error" && !recommendation && <p className={s.note}>옷장에 등록한 옷으로 오늘의 조합을 추천해 드려요. 오늘 상황을 선택하고 추천을 시작해 보세요.</p>}
     <div className={s.clothes}>{wear.map((item) => <article key={item.clothesId}>
       <button type="button" className={`${s.photo} w-full cursor-pointer`} onClick={() => router.push(`/closet/${item.clothesId}`)} aria-label={`${item.name} 옷장 상세 보기`}>
@@ -180,7 +182,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       setChangingItem(null);
     }} />}
     {recommendation && <div className={s.reason}><h3>추천 이유</h3><p>{recommendation.reason || "등록된 추천 이유가 없어요."}</p></div>}
-    {message && <p className={s.note} role="alert">{message}</p>}
+    {message && status !== "error" && <AlertBox title="추천을 만들지 못했어요." message={message} actionLabel="다시 시도" onAction={() => generate(lastGenerationForceNew.current)} />}
     <div className={s.actions}>
       <div className={s.directRecord}>
         <span>다른 옷을 입으셨나요? <span aria-hidden="true">→</span></span>
