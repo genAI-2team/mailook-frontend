@@ -4,6 +4,7 @@ const TONES = {
   default: "bg-bg-2 text-ink-2",
   warm: "bg-warm-bg text-warm",
   cold: "bg-cold-bg text-cold",
+  brand: "bg-red-50 text-brand font-bold",
 };
 
 export default function Tag({ children, tone = "default" }) {

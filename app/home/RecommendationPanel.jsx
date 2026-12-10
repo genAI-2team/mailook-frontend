@@ -5,12 +5,23 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
 import { useAuth } from "@/app/context/AuthContext";
-import { AlertBox, Button, ConfirmModal, Loading, SeasonTag, WarmthBar } from "@/components/common";
+import { AlertBox, Button, ConfirmModal, Loading, Tag, SeasonTag, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import s from "./Home.module.css";
 import { settingsChanged } from "./recommendationChanges";
 import ClothesChangePanel from "./ClothesChangePanel";
+
+const CATEGORY_ORDER = [
+  "OUTER",
+  "ONE_PIECE",
+  "TOP",
+  "BOTTOM",
+  "SOCKS",
+  "SHOES",
+  "ACCESSORY",
+  "CARRY_ITEM",
+];
 
 async function withWarmth(recommendation, signal) {
   if (!recommendation) return null;
@@ -25,7 +36,16 @@ async function withWarmth(recommendation, signal) {
   return { ...recommendation, items };
 }
 
-export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, routePending = false, onChangesApplied, onRecommendationChange }) {
+export default function RecommendationPanel({
+  situation,
+  unwell,
+  settingsReady,
+  todayPlaceIds,
+  routeChanged = false,
+  routePending = false,
+  onChangesApplied,
+  onRecommendationChange,
+}) {
   const router = useRouter();
   const {
   readTodayWearRecord,
@@ -193,8 +213,39 @@ useEffect(() => {
     }
   }
 
+  const innerTopGuide = {
+    THIN: {
+      name: "얇은 내의 상의",
+      example: "히트텍",
+    },
+    THICK: {
+      name: "두꺼운 내의 상의",
+      example: "기모, 내복",
+    },
+  }[recommendation?.innerTopLevel];
+  
+  const innerBottomGuide = {
+  THIN: {
+    name: "얇은 내의 하의",
+    example: "히트텍",
+  },
+  THICK: {
+    name: "두꺼운 내의 하의",
+    example: "기모, 내복",
+  },
+}[recommendation?.innerBottomLevel];
+
   const busy = routePending || status === "loading" || status === "generating";
-  const wear = recommendation?.items.filter((item) => item.role === "WEAR") || [];
+  const wear = (recommendation?.items ?? [])
+  .filter((item) => item.role === "WEAR")
+  .sort((a, b) => {
+    const aIndex = CATEGORY_ORDER.indexOf(a.category);
+    const bIndex = CATEGORY_ORDER.indexOf(b.category);
+
+    return (aIndex === -1 ? CATEGORY_ORDER.length : aIndex)
+      - (bIndex === -1 ? CATEGORY_ORDER.length : bIndex);
+  });
+  
   // 핏 확인하기: 지금 보이는 입는 옷을 넘긴다. 아직 입기 전이면 추천 ID도 넘겨 그 화면에서 '다른 조합 보기'(regenerate)를 쓸 수 있게 한다.
   const previewParams = new URLSearchParams();
   if (!wearSaved && recommendation?.recommendationId) previewParams.append("recommendationId", recommendation.recommendationId);
@@ -216,6 +267,39 @@ useEffect(() => {
     {status === "error" && <AlertBox title="추천과 오늘 착용 기록을 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={() => {
       setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
     }} />}
+
+    {(innerTopGuide || innerBottomGuide) && (
+  <div className={s.innerGuide}>
+    <div className={s.innerGuideRow}>
+      <Tag tone="brand">안에 입기</Tag>
+
+      <p>
+        {innerTopGuide && (
+          <span>
+            <strong>{innerTopGuide.name}</strong>
+            ({innerTopGuide.example})
+          </span>
+        )}
+
+        {innerTopGuide && innerBottomGuide && " · "}
+
+        {innerBottomGuide && (
+          <span>
+            <strong>{innerBottomGuide.name}</strong>
+            ({innerBottomGuide.example})
+          </span>
+        )}
+
+        를 안에 입으세요.
+      </p>
+    </div>
+
+    <p className={s.innerGuideDescription}>
+      가진 내의 기준 · 오늘 추천의 보온 계산에 포함했어요
+    </p>
+  </div>
+)}
+
     <div className={s.clothes}>{wear.map((item) => <Fragment key={item.clothesId}><article>
       <button type="button" className={`${s.photo} w-full cursor-pointer`} onClick={() => router.push(`/closet/${item.clothesId}`)} aria-label={`${item.name} 옷장 상세 보기`}>
         {item.imageUrl ? <Image src={item.imageUrl} alt={item.name} fill sizes="(max-width: 767px) 45vw, 160px" className={s.clothesImage} /> : "사진 없음"}
