@@ -15,8 +15,28 @@ import { SITUATION_OPTIONS } from "@/constants";
 
 
 // 핏 확인하기
+// 글자 버튼은 디자인대로 13px, 좌우 여백 없이 글자 끝선에 맞춘다.
 function DraftButton({ children, variant = "secondary", onClick }) {
+  if (variant === "text") return <Button variant="text" size="sm" pad="none" onClick={onClick}>{children}</Button>;
   return <Button variant={variant} onClick={onClick}>{children}</Button>;
+}
+
+// 백엔드 WeatherCondition 이름 → 태그 문구. 강풍은 기상청 강풍주의보(14m/s 이상), 바람 강함은 9m/s 이상.
+const CONDITION_LABELS = {
+  BIG_TEMPERATURE_RANGE: "일교차 큼",
+  STRONG_WIND: "바람 강함",
+  GALE: "강풍",
+};
+
+// 주소는 구·군까지만 보여 준다(예: "서울 종로구 사직동" → "서울 종로구"). 구·군이 없으면 시까지(세종처럼 첫 단어가 시면 그 단어만), 그것도 없으면 앞의 두 단어.
+function shortAddress(address) {
+  const words = (address || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
+  const district = words.findIndex((word, index) => index > 0 && /[구군]$/.test(word));
+  if (district >= 0) return words.slice(0, district + 1).join(" ");
+  const city = words.findIndex((word, index) => index > 0 && /시$/.test(word));
+  if (city >= 0) return words.slice(0, city + 1).join(" ");
+  return /시$/.test(words[0]) ? words[0] : words.slice(0, 2).join(" ");
 }
 
 
@@ -25,11 +45,11 @@ function LocationIcon() {
 }
 
 
-function WeatherCard({ place, weather, label, badgeClassName = "" }) {
+function WeatherCard({ place, weather, label, tone = "default" }) {
   const name = weather?.placeName || place?.name || "장소 정보 없음";
   return <div className={s.weatherCard}><div>
-    <div className={s.weatherHeading}><span className={`${s.badge} ${badgeClassName}`}><Tag>{label}</Tag></span><span>{weather?.time || "시간 정보 없음"} · {name}</span></div>
-    <p className={s.location}><LocationIcon />{name}{place && " 근처"} · {place?.address || "주소 정보 없음"}</p>
+    <div className={s.weatherHeading}><Tag tone={tone}>{label}</Tag><span>{weather?.time || "시간 정보 없음"} · {name}</span></div>
+    <p className={s.location}><LocationIcon />{name} · {shortAddress(place?.address) || "주소 정보 없음"}</p>
     <p className={s.detail}>{skyLabel(weather)} · 기온 {weatherNumber(weather?.temperature)}° · 풍속 {weatherNumber(weather?.windSpeed)}m/s</p>
   </div><div className={s.temperature}><strong>체감 {weatherNumber(weather?.feelsLike)}°</strong></div></div>;
 }
@@ -52,7 +72,10 @@ export default function HomePreview({ dateLabel, dateTime }) {
   const { home, destinations, error: placesError } = useHomePlaces(todayPlaceIds, recommendationRevision, dateTime);
   const weather = useHomeWeather(dateTime, recommendationRevision, destinations.map((place) => place.placeId));
   const peakPlace = destinations.find((place) => String(place.placeId) === String(weather.summary?.peak?.placeId));
+  // 날씨 요약 태그는 그날 특징(일교차·바람)을 보여 준다. 특징이 없는 날만 추운 날/더운 날로 대신한다.
+  const conditionLabels = (weather.summary?.conditions ?? []).map((code) => CONDITION_LABELS[code]).filter(Boolean);
   const seasonLabel = weather.summary?.season === "COLD" ? "추운 날" : weather.summary?.season === "HOT" ? "더운 날" : null;
+  const summaryTags = conditionLabels.length ? conditionLabels : seasonLabel ? [seasonLabel] : [];
 
   useEffect(() => {
     let active = true;
@@ -104,8 +127,8 @@ export default function HomePreview({ dateLabel, dateTime }) {
       <Loading variant="cards" title="오늘 날씨를 불러오고 있어요" message="출발지와 활동 장소의 날씨를 확인하고 있어요." />
     </div> : weather.status === "error" ? <AlertBox title="오늘 날씨를 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={weather.retry} /> : <section className={s.weatherRow} aria-label="날씨 정보">
       <div className={s.weatherStop}><WeatherCard place={home} weather={weather.summary?.home} label={weather.summary?.home?.moment === "DAYTIME" ? "낮 예보" : "출발 예보"} /></div>
-      {weather.summary?.peak && <div className={s.weatherStop}><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard place={peakPlace} weather={weather.summary.peak} label={weather.summary.season === "COLD" ? "가장 추운 때" : "가장 더운 때"} badgeClassName={weather.summary.season === "COLD" ? s.badgeCold : s.badgeWarm} /></div>}
-      <div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}>{seasonLabel && <Tag>{seasonLabel}</Tag>}</div><DraftButton variant="text" onClick={() => { if (!routeRequest.pending) setRouteModalOpen(true); }}>오늘 동선 바꾸기</DraftButton></div>
+      {weather.summary?.peak && <div className={s.weatherStop}><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard place={peakPlace} weather={weather.summary.peak} label={weather.summary.season === "COLD" ? "가장 추운 때" : "가장 더운 때"} tone={weather.summary.season === "COLD" ? "cold" : "warm"} /></div>}
+      <div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}>{summaryTags.map((label) => <Tag key={label}>{label}</Tag>)}</div><DraftButton variant="text" onClick={() => { if (!routeRequest.pending) setRouteModalOpen(true); }}>오늘 동선 바꾸기</DraftButton></div>
     </section>}</div>
     <div className={s.route}><strong>위치 및 동선</strong><span>· 집 출발 날씨와 활동 장소에서 가장 추운 때 또는 가장 더운 때를 보여줘요</span></div>
     {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}

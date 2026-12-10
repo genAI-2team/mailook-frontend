@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
 import { getTodayWearRecord } from "@/api/wearRecordApi";
-import { AlertBox, Button, ConfirmModal, Loading, WarmthBar } from "@/components/common";
+import { AlertBox, Button, ConfirmModal, Loading, SeasonTag, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
-import { cloToLevel, isPartialWarmth, seasonUseLabel } from "@/utils/warmth";
+import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import s from "./Home.module.css";
 import { settingsChanged } from "./recommendationChanges";
 import ClothesChangePanel from "./ClothesChangePanel";
@@ -146,7 +146,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" onClick={() => router.push("/closet")}>내 옷장 보기</Button></div>
+    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" size="sm" pad="none" onClick={() => router.push("/closet")}>내 옷장 보기</Button></div>
     {busy ? <div className={s.recommendationLoading}>
       <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>
@@ -158,13 +158,14 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
       setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
     }} />}
     {!busy && status !== "error" && !recommendation && <p className={s.note}>옷장에 등록한 옷으로 오늘의 조합을 추천해 드려요. 오늘 상황을 선택하고 추천을 시작해 보세요.</p>}
-    <div className={s.clothes}>{wear.map((item) => <article key={item.clothesId}>
+    <div className={s.clothes}>{wear.map((item) => <Fragment key={item.clothesId}><article>
       <button type="button" className={`${s.photo} w-full cursor-pointer`} onClick={() => router.push(`/closet/${item.clothesId}`)} aria-label={`${item.name} 옷장 상세 보기`}>
         {item.imageUrl ? <Image src={item.imageUrl} alt={item.name} fill sizes="(max-width: 767px) 45vw, 160px" className={s.clothesImage} /> : "사진 없음"}
       </button>
+      <div className={s.cardText}>
       <p className={s.category}>{CLOTHES_CATEGORIES[item.category]?.label || item.category || "옷"}</p>
-      <h3>{item.name}</h3>
-      <div className={s.warmth}>{isPartialWarmth(item.category) ? seasonUseLabel(item.seasonUse) : item.clo != null && <WarmthBar level={cloToLevel(item.clo)} />}</div>
+      <h3 className={s.cardName} title={item.name}>{item.name}</h3>
+      <div className={s.warmth}>{isPartialWarmth(item.category) ? <SeasonTag seasonUse={item.seasonUse} /> : item.clo != null && <WarmthBar level={cloToLevel(item.clo)} />}</div>
       <p className={s.storage}>
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" width="12" height="12">
           <path d="M12.5 6.5c0 3.2-4.5 7-4.5 7s-4.5-3.8-4.5-7a4.5 4.5 0 1 1 9 0Z" />
@@ -173,14 +174,17 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
         <span className="sr-only">보관 위치 </span>
         {item.storageLocationName || "지정 없음"}
       </p>
+      </div>
       <div className={s.change}><Button variant={changingItem?.clothesId === item.clothesId ? "primary" : "secondary"} size="sm" pad="tight" disabled={saving || wearSaved} aria-expanded={changingItem?.clothesId === item.clothesId} onClick={() => setChangingItem((previous) => previous?.clothesId === item.clothesId ? null : item)}>바꾸기</Button></div>
-    </article>)}</div>
-    {changingItem && <ClothesChangePanel key={`${recommendation.recommendationId}-${changingItem.clothesId}`} recommendationId={recommendation.recommendationId} item={changingItem} selectedIds={selectedIds} onClose={() => setChangingItem(null)} onSelect={(candidate) => {
+    </article>
+    {/* 바꾸기 패널은 누른 옷 바로 뒤에 두고 한 줄 전체를 차지한다. 같은 줄의 나머지 옷은 dense 배치로 앞줄을 채운다. */}
+    {changingItem?.clothesId === item.clothesId && <div className={s.changeSlot}><ClothesChangePanel key={`${recommendation.recommendationId}-${changingItem.clothesId}`} recommendationId={recommendation.recommendationId} item={changingItem} selectedIds={selectedIds} onClose={() => setChangingItem(null)} onSelect={(candidate) => {
       const updated = { ...recommendation, items: recommendation.items.map((item) => item.clothesId === changingItem.clothesId ? { ...item, ...candidate, originalClothesId: item.originalClothesId ?? item.clothesId } : item) };
       setRecommendation(updated);
       onRecommendationChange?.(updated);
       setChangingItem(null);
-    }} />}
+    }} /></div>}
+    </Fragment>)}</div>
     {recommendation && <div className={s.reason}><h3>추천 이유</h3><p>{recommendation.reason || "등록된 추천 이유가 없어요."}</p></div>}
     {message && status !== "error" && <AlertBox title="추천을 만들지 못했어요." message={message} actionLabel="다시 시도" onAction={() => generate(lastGenerationForceNew.current)} />}
     <div className={s.actions}>

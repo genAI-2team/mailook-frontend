@@ -174,11 +174,13 @@ function ClothesCard({ item, returnQuery, isMenuOpen, onMenuChange, onStorageSta
         <div className="mt-0.5 flex flex-col items-start gap-1 text-xs text-sub">
           {/* 같은 옷 묶음은 카드 한 장으로 보여주고, 2벌 이상이면 벌 수를 붙인다. */}
           <p>{getCategoryLabel(item.category)}</p>
-          {/* 따뜻함 줄은 모든 카드에서 같은 높이로 둔다(값이 없으면 빈 줄). */}
-          <div className="flex h-5 items-center">
-            {showsWarmth && !isPartialWarmth(item.category) && <WarmthBar level={cloToLevel(item.clo)} />}
-            {isPartialWarmth(item.category) && <SeasonTag seasonUse={item.seasonUse} />}
-          </div>
+          {/* 따뜻함 줄은 같은 높이로 둔다(값이 없으면 빈 줄). 소지품은 보온을 따지지 않아 줄을 두지 않는다. */}
+          {item.category !== CARRY_ITEM && (
+            <div className="flex h-4 items-center">
+              {showsWarmth && !isPartialWarmth(item.category) && <WarmthBar level={cloToLevel(item.clo)} />}
+              {isPartialWarmth(item.category) && <SeasonTag seasonUse={item.seasonUse} />}
+            </div>
+          )}
           <p className="flex items-center gap-1">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="size-3 shrink-0">
               <path d="M12.5 6.5c0 3.2-4.5 7-4.5 7s-4.5-3.8-4.5-7a4.5 4.5 0 1 1 9 0Z" />
