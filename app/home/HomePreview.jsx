@@ -11,11 +11,12 @@ import useHomeWeather from "./useHomeWeather";
 import { skyLabel, weatherNumber } from "./weatherDisplay";
 import { getUserSetting, updateUnwell } from "@/api/userSetting";
 import { SITUATION_OPTIONS } from "@/constants";
+import WeatherIcon, {toWeatherIconType} from "@/components/weather/WeatherIcon";
+
 
 
 
 // 핏 확인하기
-// 글자 버튼은 디자인대로 13px, 좌우 여백 없이 글자 끝선에 맞춘다.
 function DraftButton({ children, variant = "secondary", onClick }) {
   if (variant === "text") return <Button variant="text" size="sm" pad="none" onClick={onClick}>{children}</Button>;
   return <Button variant={variant} onClick={onClick}>{children}</Button>;
@@ -51,7 +52,10 @@ function WeatherCard({ place, weather, label, tone = "default" }) {
     <div className={s.weatherHeading}><Tag tone={tone}>{label}</Tag><span>{weather?.time || "시간 정보 없음"} · {name}</span></div>
     <p className={s.location}><LocationIcon />{name} · {shortAddress(place?.address) || "주소 정보 없음"}</p>
     <p className={s.detail}>{skyLabel(weather)} · 기온 {weatherNumber(weather?.temperature)}° · 풍속 {weatherNumber(weather?.windSpeed)}m/s</p>
-  </div><div className={s.temperature}><strong>체감 {weatherNumber(weather?.feelsLike)}°</strong></div></div>;
+  
+  </div><div className={s.temperature}><WeatherIcon
+type={toWeatherIconType(weather?.sky, weather?.precipitationType)}
+      size={32}/><strong>체감 {weatherNumber(weather?.feelsLike)}°</strong></div></div>;
 }
 
 
@@ -125,12 +129,32 @@ export default function HomePreview({ dateLabel, dateTime }) {
 
     <div className={s.weatherScroll}>{weather.status === "loading" ? <div className={s.weatherLoading}>
       <Loading variant="cards" title="오늘 날씨를 불러오고 있어요" message="출발지와 활동 장소의 날씨를 확인하고 있어요." />
+
+
     </div> : weather.status === "error" ? <AlertBox title="오늘 날씨를 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={weather.retry} /> : <section className={s.weatherRow} aria-label="날씨 정보">
       <div className={s.weatherStop}><WeatherCard place={home} weather={weather.summary?.home} label={weather.summary?.home?.moment === "DAYTIME" ? "낮 예보" : "출발 예보"} /></div>
       {weather.summary?.peak && <div className={s.weatherStop}><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard place={peakPlace} weather={weather.summary.peak} label={weather.summary.season === "COLD" ? "가장 추운 때" : "가장 더운 때"} tone={weather.summary.season === "COLD" ? "cold" : "warm"} /></div>}
       <div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}>{summaryTags.map((label) => <Tag key={label}>{label}</Tag>)}</div><DraftButton variant="text" onClick={() => { if (!routeRequest.pending) setRouteModalOpen(true); }}>오늘 동선 바꾸기</DraftButton></div>
     </section>}</div>
-    <div className={s.route}><strong>위치 및 동선</strong><span>· 집 출발 날씨와 활동 장소에서 가장 추운 때 또는 가장 더운 때를 보여줘요</span></div>
+
+{/* 위치 및 동선 */}
+    <div className={s.route}><strong>위치 및 동선</strong><span>
+    {[
+      home && `${home.name} ${home.departTime?.slice(0, 5) || ""}`,
+      ...[...destinations]
+        .sort((a, b) =>
+          (a.arriveTime || "99").localeCompare(b.arriveTime || "99")
+        )
+        .map((place) =>
+          `${place.name} ${place.arriveTime?.slice(0, 5) || ""}~${place.leaveTime?.slice(0, 5) || ""}`
+        ),
+      home && `${home.name} ${home.arriveTime?.slice(0, 5) || ""}`,
+    ]
+      .filter(Boolean)
+      .join(" → ")}
+  </span>
+</div>
+
     {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
     {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
     {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
@@ -146,13 +170,13 @@ export default function HomePreview({ dateLabel, dateTime }) {
       </div>
     </section><BringItems recommendation={bringRecommendation} /></div></div>
     {routeModalOpen && <TodayRouteModal todayPlaceIds={todayPlaceIds} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} onClose={() => setRouteModalOpen(false)} onRecommended={async (ids, recommendationRequest) => {
+      setTodayPlaceIds(ids);
       setRouteChanged(true);
       setRouteModalOpen(false);
       setRouteRequest({ pending: true, message: "" });
       try {
         await recommendationRequest;
         setRouteChanged(false);
-        setTodayPlaceIds(ids);
         setRecommendationRevision((value) => value + 1);
         setRouteRequest({ pending: false, message: "" });
       } catch (error) {
