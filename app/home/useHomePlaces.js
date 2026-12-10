@@ -10,7 +10,7 @@ const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 export default function useHomePlaces(todayPlaceIds, revision, dateTime) {
   const { user } = useAuth();
-  const [result, setResult] = useState({ places: [], recommendation: null, error: false });
+  const [result, setResult] = useState({ places: [], recommendation: null, error: false, loaded: false });
 
   useEffect(() => {
     if (!user?.userId) return;
@@ -23,7 +23,7 @@ export default function useHomePlaces(todayPlaceIds, revision, dateTime) {
       setResult({
         places: places.status === "fulfilled" ? places.value : [],
         recommendation: recommendation.status === "fulfilled" ? recommendation.value : null,
-        error: places.status === "rejected",
+        error: places.status === "rejected", loaded: true
       });
     });
     return () => controller.abort();
@@ -41,5 +41,5 @@ export default function useHomePlaces(todayPlaceIds, revision, dateTime) {
     ? destinations.filter((place) => todayPlaceIds.includes(place.placeId))
     : savedDestinations.length ? savedDestinations : dayDestinations)
     .sort((a,b) => (a.arriveTime || "99").localeCompare(b.arriveTime || "99"));
-  return { home, destinations: routeDestinations, error: result.error };
+  return { home, destinations: routeDestinations, error: result.error, loaded: result.loaded };
 }
