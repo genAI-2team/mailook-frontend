@@ -6,6 +6,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { getMyPlaces } from "@/api/placeEditor";
 import api from "@/api/client";
 import { AlertBox, Button, CheckItem, Loading, Modal } from "@/components/common";
+import { PLACE_TYPE } from "@/constants";
 import s from "./Home.module.css";
 
 const time = (value) => value?.slice(0, 5) || "시간 미설정";
@@ -31,9 +32,9 @@ export default function TodayRouteModal({ onClose, onRecommended, todayPlaceIds,
       api.get("/home/recommendation", { baseURL: "", signal: controller.signal }),
     ]).then(([items, recommendation]) => {
       if (controller.signal.aborted) return;
-      const eligible = items.filter((place) => place.placeType === "ACTIVITY");
+      const eligible = items.filter((place) => place.placeType === PLACE_TYPE.ACTIVITY);
       const saved = recommendation?.weathers?.map((weather) => weather.placeId) || [];
-      const previous = items.filter((place) => place.placeType === "ACTIVITY" && saved.includes(place.placeId)).map((place) => place.placeId);
+      const previous = items.filter((place) => place.placeType === PLACE_TYPE.ACTIVITY && saved.includes(place.placeId)).map((place) => place.placeId);
       const ids = todayPlaceIds ?? (previous.length ? previous : eligible.map((place) => place.placeId));
       setPlaces(items);
       setSelected(ids);
@@ -49,9 +50,9 @@ export default function TodayRouteModal({ onClose, onRecommended, todayPlaceIds,
   }, [user?.userId, todayPlaceIds, attempt]);
 
 
-  const home = places.find((place) => place.placeType === "HOME");
+  const home = places.find((place) => place.placeType === PLACE_TYPE.HOME);
   const changed = !sameIds(selected, original);
-  const valid = Boolean(home) && selected.length > 0 && selected.every((id) => places.some((place) => place.placeType === "ACTIVITY" && place.placeId === id));
+  const valid = Boolean(home) && selected.length > 0 && selected.every((id) => places.some((place) => place.placeType === PLACE_TYPE.ACTIVITY && place.placeId === id));
   const selectedPlaces = places.filter((place) => selected.includes(place.placeId))
     .sort((a, b) => (a.arriveTime || "99").localeCompare(b.arriveTime || "99"));
   const canSubmit = status === "ready" && changed && valid;
@@ -80,7 +81,7 @@ export default function TodayRouteModal({ onClose, onRecommended, todayPlaceIds,
     <div className={s.routeModalHeading}><strong>오늘 갈 곳</strong><Button size="sm" variant="outline" disabled={status === "saving"} onClick={() => { onClose(); router.push("/places"); }}>장소·일정 설정 <span aria-hidden="true">›</span></Button></div>
     {status === "loading" && <Loading title="오늘 동선을 불러오고 있어요." message="등록된 장소와 일정을 확인하고 있어요." />}
     <div role="group" aria-label="오늘 갈 곳">{places.map((place) => {
-      const isHome = place.placeType === "HOME";
+      const isHome = place.placeType === PLACE_TYPE.HOME;
       const checked = isHome || selected.includes(place.placeId);
       return <CheckItem key={place.placeId} checked={checked} disabled={isHome}
         title={place.name}

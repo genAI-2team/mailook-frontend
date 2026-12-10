@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Chip, Toggle, Tag } from "@/components/common";
+import { AlertBox, Button, Chip, Loading, Toggle, Tag } from "@/components/common";
 import s from "./Home.module.css";
 import RecommendationPanel from "./RecommendationPanel";
 import BringItems from "./BringItems";
@@ -10,16 +10,9 @@ import useHomePlaces from "./useHomePlaces";
 import useHomeWeather from "./useHomeWeather";
 import { skyLabel, weatherNumber } from "./weatherDisplay";
 import { getUserSetting, updateUnwell } from "@/api/userSetting";
+import { SITUATION_OPTIONS } from "@/constants";
 
 
-
-// 추천에 필요한 '상황'
-const SITUATIONS = [
-  { label: "실내 위주", code: "INDOOR" },
-  { label: "야외 활동", code: "OUTDOOR" },
-  { label: "이동 많음", code: "MOVING" },
-  { label: "격식 있는 자리", code: "FORMAL" },
-];
 
 // 핏 확인하기
 function DraftButton({ children, variant = "secondary", onClick }) {
@@ -32,12 +25,12 @@ function LocationIcon() {
 }
 
 
-function WeatherCard({ place, weather, label, status }) {
+function WeatherCard({ place, weather, label, badgeClassName = "" }) {
   const name = weather?.placeName || place?.name || "장소 정보 없음";
   return <div className={s.weatherCard}><div>
-    <div className={s.weatherHeading}><span className={s.badge}>{label}</span><span>{weather?.time || "시간 정보 없음"} · {name}</span></div>
+    <div className={s.weatherHeading}><span className={`${s.badge} ${badgeClassName}`}><Tag>{label}</Tag></span><span>{weather?.time || "시간 정보 없음"} · {name}</span></div>
     <p className={s.location}><LocationIcon />{name}{place && " 근처"} · {place?.address || "주소 정보 없음"}</p>
-    <p className={s.detail}>{status === "loading" ? "날씨 불러오는 중…" : skyLabel(weather)} · 기온 {weatherNumber(weather?.temperature)}° · 풍속 {weatherNumber(weather?.windSpeed)}m/s</p>
+    <p className={s.detail}>{skyLabel(weather)} · 기온 {weatherNumber(weather?.temperature)}° · 풍속 {weatherNumber(weather?.windSpeed)}m/s</p>
   </div><div className={s.temperature}><strong>체감 {weatherNumber(weather?.feelsLike)}°</strong></div></div>;
 }
 
@@ -107,18 +100,19 @@ export default function HomePreview({ dateLabel, dateTime }) {
     </section>
 
 
-    <div className={s.weatherScroll}><section className={s.weatherRow} aria-label="날씨 정보">
-      <div className={s.weatherStop}><WeatherCard place={home} weather={weather.summary?.home} label={weather.summary?.home?.moment === "DAYTIME" ? "낮 예보" : "출발 예보"} status={weather.status} /></div>
-      {weather.summary?.peak && <div className={s.weatherStop}><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard place={peakPlace} weather={weather.summary.peak} label={weather.summary.season === "COLD" ? "가장 추운 때" : "가장 더운 때"} status={weather.status} /></div>}
+    <div className={s.weatherScroll}>{weather.status === "loading" ? <div className={s.weatherLoading}>
+      <Loading variant="cards" title="오늘 날씨를 불러오고 있어요" message="출발지와 활동 장소의 날씨를 확인하고 있어요." />
+    </div> : weather.status === "error" ? <AlertBox title="오늘 날씨를 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={weather.retry} /> : <section className={s.weatherRow} aria-label="날씨 정보">
+      <div className={s.weatherStop}><WeatherCard place={home} weather={weather.summary?.home} label={weather.summary?.home?.moment === "DAYTIME" ? "낮 예보" : "출발 예보"} /></div>
+      {weather.summary?.peak && <div className={s.weatherStop}><span aria-hidden="true" className={s.arrow}>→</span><WeatherCard place={peakPlace} weather={weather.summary.peak} label={weather.summary.season === "COLD" ? "가장 추운 때" : "가장 더운 때"} badgeClassName={weather.summary.season === "COLD" ? s.badgeCold : s.badgeWarm} /></div>}
       <div className={s.summary}><strong>오늘 날씨 요약</strong><div className={s.tags}>{seasonLabel && <Tag>{seasonLabel}</Tag>}</div><DraftButton variant="text" onClick={() => { if (!routeRequest.pending) setRouteModalOpen(true); }}>오늘 동선 바꾸기</DraftButton></div>
-    </section></div>
+    </section>}</div>
     <div className={s.route}><strong>위치 및 동선</strong><span>· 집 출발 날씨와 활동 장소에서 가장 추운 때 또는 가장 더운 때를 보여줘요</span></div>
-    {weather.status === "error" && <p className={s.note} role="alert">날씨를 불러오지 못했어요. <Button variant="text" onClick={weather.retry}>다시 시도</Button></p>}
     {placesError && <p className={s.note} role="alert">장소 정보를 불러오지 못했어요.</p>}
     {routeRequest.pending && <p className={s.note} role="status">바뀐 동선으로 추천을 만들고 있어요.</p>}
     {routeRequest.message && <p className={s.note} role="alert">{routeRequest.message}</p>}
     <div className={s.columns}><RecommendationPanel routePending={routeRequest.pending} onRecommendationChange={setBringRecommendation} routeChanged={routeChanged} onChangesApplied={() => setRouteChanged(false)} key={recommendationRevision} todayPlaceIds={todayPlaceIds ?? destinations.map((place) => place.placeId)} situation={situation} unwell={unwell} settingsReady={unwellRequest.status === "ready"} /><div><section aria-labelledby="situation-title"><h2 id="situation-title">오늘 상황</h2>
-      <div className={s.chips}>{SITUATIONS.map(({ label, code }) => <Chip key={code} selected={situation === code} showCheck onClick={() => setSituation((previous) => previous === code ? null : code)}>{label}</Chip>)}</div>
+      <div className={s.chips}>{SITUATION_OPTIONS.map(({ label, value }) => <Chip key={value} selected={situation === value} showCheck onClick={() => setSituation((previous) => previous === value ? null : value)}>{label}</Chip>)}</div>
       <p className={s.note}>기본값은 오늘 가는 장소의 실내/야외 설정으로 정해요.</p>
       <div className={s.health}><Toggle label="오늘은 몸이 안 좋아요" description={<>옵션을 켜면 오늘만 한 단계 따뜻하게 추천하고, 학습에서 제외해요.<br />끝 때까지 유지하고 다음 날 아침에 한 번 더 물어볼게요.</>} checked={unwell} onChange={handleUnwellChange} disabled={unwellRequest.status !== "ready"} />
         {unwellNotice && <p className={s.note} role={unwellRequest.message ? "alert" : "status"}>{unwellNotice}</p>}
