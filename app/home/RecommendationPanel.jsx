@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
@@ -45,6 +45,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   const generation = useRef(null);
   const lastGenerationForceNew = useRef(false);
   const saveRequest = useRef(null);
+  const autoGenerationAttempted = useRef(false);
   const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     saveRequest.current?.abort();
   }, []);
 
-  async function generate(forceNew = false) {
+  const generate = useCallback(async (forceNew = false) => {
     if (pending.current || saveRequest.current || wearSaved || !settingsReady || status !== "ready") return;
     pending.current = true;
     lastGenerationForceNew.current = forceNew;
@@ -121,7 +122,41 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     } finally {
       pending.current = false;
     }
+  }, [
+  wearSaved,
+  settingsReady,
+  status,
+  recommendation,
+  situation,
+  unwell,
+  todayPlaceIds,
+  appliedSettings,
+  onRecommendationChange,
+  onChangesApplied,
+]);
+
+useEffect(() => {
+  if (
+    status !== "ready" ||
+    recommendation ||
+    !settingsReady ||
+    routePending ||
+    wearSaved ||
+    autoGenerationAttempted.current
+  ) {
+    return;
   }
+
+  autoGenerationAttempted.current = true;
+  void generate();
+}, [
+  status,
+  recommendation,
+  settingsReady,
+  routePending,
+  wearSaved,
+  generate,
+]);
 
   async function saveWearRecord() {
     if (saveRequest.current || busy || wearSaved || confirmingRecommendation !== recommendation || !recommendation) return;
@@ -176,7 +211,6 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     {status === "error" && <AlertBox title="추천과 오늘 착용 기록을 불러오지 못했어요." message="잠시 뒤 다시 시도해 주세요." actionLabel="다시 시도" onAction={() => {
       setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
     }} />}
-    {!busy && status !== "error" && !recommendation && <p className={s.note}>옷장에 등록한 옷으로 오늘의 조합을 추천해 드려요. 오늘 상황을 선택하고 추천을 시작해 보세요.</p>}
     <div className={s.clothes}>{wear.map((item) => <Fragment key={item.clothesId}><article>
       <button type="button" className={`${s.photo} w-full cursor-pointer`} onClick={() => router.push(`/closet/${item.clothesId}`)} aria-label={`${item.name} 옷장 상세 보기`}>
         {item.imageUrl ? <Image src={item.imageUrl} alt={item.name} fill sizes="(max-width: 767px) 45vw, 160px" className={s.clothesImage} /> : "사진 없음"}
@@ -212,7 +246,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
         <Button variant="text" size="sm" pad="none" onClick={() => router.push("/wear/new")}>직접 기록하기</Button>
       </div>
       <div>
-        <Button variant="secondary" disabled={busy || saving || wearSaved || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : recommendation ? "다른 조합 보기" : "추천 시작"}</Button>
+        {recommendation && <Button variant="secondary" disabled={busy || saving || wearSaved || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : "다른 조합 보기"}</Button>}
         {(recommendation || wearSaved) && <Button variant="outline" disabled={busy || saving || wearSaved} onClick={() => { setSaveError(""); setConfirmingRecommendation(recommendation); }}>{wearSaved ? "오늘 기록 저장 완료" : "이걸로 입을게요"}</Button>}
       </div>
     </div>
