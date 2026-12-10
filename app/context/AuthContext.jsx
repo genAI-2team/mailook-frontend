@@ -1,13 +1,29 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import { maiLookLoginRequest } from "../../api/maiLookLoginApi";
 // [변경 전 — 2026-11-28] import { clearAuthToken, getAuthToken } from "../../api/authToken";
 import { clearAuthToken, getAuthToken, saveAuthToken } from "../../api/authToken";
 import { getCurrentUser } from "../../api/auth";
 import { logExecution } from "../lib/logger";
+import { getTodayWearRecord } from "@/api/wearRecordApi";
 
 const AuthContext = createContext(null);
+
+function getWearDate() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value])
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 /** 전체 화면에서 공유하고 새로고침 시 서버의 JWT 검증 결과로 복원하는 사용자 상태. */
 export function AuthProvider({ children }) {
@@ -17,6 +33,111 @@ export function AuthProvider({ children }) {
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   // 이전 복원 응답이 이후 로그인·로그아웃 결과를 덮어쓰지 않게 한다.
   const sessionVersion = useRef(0);
+
+const wearCache = useRef(null);
+
+const [wearState, setWearState] = useState({
+  key: null,
+  status: "idle",
+  record: null,
+  error: null,
+});
+
+// 다른 계정으로 로그인했을 때 이전 사용자의 착용 기록을 재사용하지 않도록 구분하는 값
+const wearSessionKey =
+  !isRestoring && user?.userId != null
+    ? `${user.userId}:${sessionVersion.current}`
+    : null;
+
+
+// 캐시가 있으면 재사용하고, 없을 때만 DB 조회를 요청하는 함수
+    const readTodayWearRecord = useCallback(() => {
+  if (wearSessionKey == null) {
+    wearCache.current = null;
+    return Promise.resolve(null);
+  }
+
+  const today = getWearDate();
+  const key = `${wearSessionKey}:${today}`;
+
+  // 이미 조회했거나 조회 중이면 기존 결과·요청을 재사용합니다.
+  if (wearCache.current?.key === key) {
+    return wearCache.current.promise;
+  }
+
+  const entry = { key, promise: null };
+  wearCache.current = entry;
+
+  setWearState({
+    key,
+    status: "loading",
+    record: null,
+    error: null,
+  });
+
+  entry.promise = getTodayWearRecord()
+    .then((record) => {
+      const todayRecord =
+        record?.wornDate === today ? record : null;
+
+      if (wearCache.current === entry) {
+        setWearState({
+          key,
+          status: "ready",
+          record: todayRecord,
+          error: null,
+        });
+      }
+
+      return todayRecord;
+    })
+    .catch((error) => {
+      if (wearCache.current === entry) {
+        wearCache.current = null;
+        setWearState({
+          key,
+          status: "error",
+          record: null,
+          error,
+        });
+      }
+
+      throw error;
+    });
+
+  return entry.promise;
+}, [wearSessionKey]);
+
+useEffect(() => {
+  void readTodayWearRecord().catch(() => {});
+}, [readTodayWearRecord]);
+
+function rememberTodayWearRecord(record) {
+  const today = getWearDate();
+
+  if (
+    wearSessionKey == null ||
+    !record?.wearRecordId ||
+    record.wornDate !== today ||
+    wearSessionKey !== `${user?.userId}:${sessionVersion.current}`
+  ) {
+    return;
+  }
+
+  const key = `${wearSessionKey}:${today}`;
+
+  wearCache.current = {
+    key,
+    promise: Promise.resolve(record),
+  };
+
+  setWearState({
+    key,
+    status: "ready",
+    record,
+    error: null,
+  });
+}
 
   useEffect(() => {
     logExecution("EFFECT AuthProvider.useEffect: 로그인 복원 시작");
@@ -126,10 +247,48 @@ export function AuthProvider({ children }) {
     }
   }
 
+const currentWearKey =
+  wearSessionKey == null
+    ? null
+    : `${wearSessionKey}:${getWearDate()}`;
+
+const hasCurrentWearState =
+  currentWearKey != null && wearState.key === currentWearKey;
+
+const todayWearRecord =
+  hasCurrentWearState && wearState.status === "ready"
+    ? wearState.record
+    : null;
+
+const wearRecordLoading =
+  isRestoring ||
+  (wearSessionKey != null &&
+    (!hasCurrentWearState || wearState.status === "loading"));
+
+const wearRecordError =
+  hasCurrentWearState ? wearState.error : null;
+
   return (
     // [변경 전 — 2026-11-27] value에는 acceptAuthenticatedUser가 없었다.
     // [변경 후 — 2026-11-27] 가입 응답으로도 공통 회원 상태를 설정할 수 있다.
-    <AuthContext.Provider value={{ user, isLoggedIn: user !== null, isRestoring, authError, retryRestore, login, logout, acceptAuthenticatedUser, updateAccount }}>
+    <AuthContext.Provider
+  value={{
+    user,
+    isLoggedIn: user !== null,
+    isRestoring,
+    authError,
+    retryRestore,
+    login,
+    logout,
+    acceptAuthenticatedUser,
+    updateAccount,
+    todayWearRecord,
+    wearRecordLoading,
+    wearRecordError,
+    readTodayWearRecord,
+    rememberTodayWearRecord,
+  }}
+>
       {children}
     </AuthContext.Provider>
   );

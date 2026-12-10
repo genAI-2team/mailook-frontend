@@ -6,7 +6,8 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getClothes } from "@/api/clothesApi";
-import { createWearRecord, getTodayWearRecord } from "@/api/wearRecordApi";
+import { createWearRecord } from "@/api/wearRecordApi";
+import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, BackLink, Button, Chip, EmptyState, Loading, SeasonTag, WarmthBar, useToast } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
@@ -96,6 +97,7 @@ function OptionChips({ label, options, value, onChange }) {
 
 export default function WearNew() {
   const router = useRouter();
+  const { readTodayWearRecord, rememberTodayWearRecord } = useAuth();
   const { showToast } = useToast();
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -111,7 +113,7 @@ export default function WearNew() {
   // 옷장과 오늘 기록을 같이 불러온다. 오늘 기록이 있으면 그 값으로 미리 채운다.
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([loadAllClothes(controller.signal), getTodayWearRecord(controller.signal)])
+    Promise.all([loadAllClothes(controller.signal),readTodayWearRecord()])
       .then(([clothes, today]) => {
         const wearable = clothes.filter((item) => WEAR_CATEGORIES.includes(item.category));
         if (today) {
@@ -129,7 +131,7 @@ export default function WearNew() {
         setResult({ error: error.message || "옷장을 불러오지 못했어요." });
       });
     return () => controller.abort();
-  }, [attempt]);
+    }, [attempt, readTodayWearRecord]);
 
   function toggle(clothesId) {
     if (locked) return;
@@ -156,12 +158,26 @@ export default function WearNew() {
     setSaving(true);
     setMessage("");
     try {
-      await createWearRecord({
-        clothesIds: pickedIds,
-        situation,
-        innerTopLevel: innerTop,
-        innerBottomLevel: innerBottom,
-      });
+      const saved = await createWearRecord({
+  clothesIds: pickedIds,
+  situation,
+  innerTopLevel: innerTop,
+  innerBottomLevel: innerBottom,
+});
+
+rememberTodayWearRecord({
+  ...saved,
+  recommendationId: null,
+  situation,
+  innerTopLevel: innerTop,
+  innerBottomLevel: innerBottom,
+  feedbackDone: false,
+  clothes: pickedIds
+    .map((id) =>
+      result.clothes.find((item) => item.clothesId === id)
+    )
+    .filter(Boolean),
+});
       showToast("오늘 입은 옷을 기록했어요.");
       router.push("/");
     } catch (error) {
