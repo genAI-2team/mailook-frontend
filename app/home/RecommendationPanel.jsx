@@ -93,8 +93,11 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     // Keep the exact submitted settings: edits made during generation remain unapplied.
     const submitted = { situation, unwell, todayPlaceIds: [...(todayPlaceIds || [])] };
     try {
+      // 상황·몸 상태·동선이 그대로면 같은 추천의 다른 조합(regenerate), 하나라도 바뀌었으면 새로 생성한다.
+      const routeChanged = settingsChanged({ situation, unwell, todayPlaceIds: todayPlaceIds || [] },
+        { ...appliedSettings, situation, unwell: null }, settingsReady);
       const data = await api.post("/home/recommendation", {
-        recommendationId: !forceNew && recommendation?.situation === situation && recommendation?.unwell === unwell
+        recommendationId: !forceNew && !routeChanged && recommendation?.situation === situation && recommendation?.unwell === unwell
           ? recommendation.recommendationId : undefined,
         situation, unwell, todayPlaceIds,
       }, { baseURL: "", signal: controller.signal, timeout: 180000 });
@@ -146,7 +149,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" pad="none" onClick={() => router.push("/preview")}>핏 확인하기</Button></div>
+    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" pad="none" onClick={() => router.push(wear.length ? `/preview?${wear.map((item) => `clothesId=${item.clothesId}`).join("&")}` : "/preview")}>핏 확인하기</Button></div>
     {busy ? <div className={s.recommendationLoading}>
       <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>

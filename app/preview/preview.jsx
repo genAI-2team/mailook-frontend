@@ -5,7 +5,7 @@
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { generateTryOn } from "@/api/bodyPhotoApi";
-import { getClothes } from "@/api/clothesApi";
+import { getClothes, getClothesDetail } from "@/api/clothesApi";
 import { AlertBox, BackLink, Button, CheckItem, ConfirmModal, EmptyState, Loading, PhotoUpload } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS } from "@/constants";
 
@@ -15,6 +15,17 @@ const PREVIEW_CATEGORIES = [
   CLOTHES_CATEGORY.ACCESSORY,
   CLOTHES_CATEGORY.BOTTOM,
   CLOTHES_CATEGORY.SHOES,
+];
+// [2026-12-10] 추천 조합으로 들어올 때 보여 주는 순서. 위에서 아래로(아우터 → 신발), 액세서리는 끝.
+// 맨 앞 옷이 큰 칸을 차지하므로 아우터가 먼저 오게 한다. 같은 분류끼리는 받은 순서를 지킨다.
+const OUTFIT_ORDER = [
+  CLOTHES_CATEGORY.OUTER,
+  CLOTHES_CATEGORY.TOP,
+  CLOTHES_CATEGORY.ONE_PIECE,
+  CLOTHES_CATEGORY.BOTTOM,
+  CLOTHES_CATEGORY.SOCKS,
+  CLOTHES_CATEGORY.SHOES,
+  CLOTHES_CATEGORY.ACCESSORY,
 ];
 const DEFAULT_PHOTO = "/images/login-outfit.png";
 // 착용 이미지 API가 받는 옷 수 상한(BodyPhotoService). 백엔드 상한을 바꾸면 같이 바꾼다.
@@ -385,8 +396,22 @@ export default function PreviewPage() {
 
     async function loadPreview() {
       try {
+        // [2026-12-10] 홈 추천 조합에서 들어오면 주소의 clothesId(바꾸기 반영된 입는 옷, ?clothesId=1&clothesId=2) 순서대로 보여 준다.
+        // useSearchParams는 Suspense 경계가 필요해서, 화면이 뜬 뒤 주소를 직접 읽는다.
+        const clothesIds = new URLSearchParams(window.location.search).getAll("clothesId")
+          .filter((id) => /^[1-9]\d{0,18}$/.test(id));
+        if (clothesIds.length) {
+          const details = await Promise.all(clothesIds.map((id) => getClothesDetail(id, signal)));
+          const rank = (item) => {
+            const index = OUTFIT_ORDER.indexOf(item.category);
+            return index < 0 ? OUTFIT_ORDER.length : index;
+          };
+          const sorted = details.filter(Boolean).sort((a, b) => rank(a) - rank(b));
+          if (!signal.aborted) setResult({ items: sorted });
+          return;
+        }
         const items = [];
-        // 옷장에 꺼내 둔 옷을 카테고리마다 최대 한 벌 가져옵니다.
+        // 주소에 옷이 없으면(메뉴로 바로 들어온 경우) 옷장에 꺼내 둔 옷을 카테고리마다 최대 한 벌 가져옵니다.
         for (const category of PREVIEW_CATEGORIES) {
           const page = await getClothes({ category, storageStatus: STORAGE_STATUS.AVAILABLE, page: 1, size: 1, signal });
           items.push(...(page.items ?? []));
