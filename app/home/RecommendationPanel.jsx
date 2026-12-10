@@ -25,7 +25,7 @@ async function withWarmth(recommendation, signal) {
   return { ...recommendation, items };
 }
 
-export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, routePending = false, onChangesApplied, onRecommendationChange }) {
+export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, routePending = false, onChangesApplied, onRecommendationChange, onWearSavedChange }) {
   const router = useRouter();
   const [recommendation, setRecommendation] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -42,6 +42,9 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   const lastGenerationForceNew = useRef(false);
   const saveRequest = useRef(null);
   const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
+
+  useEffect(() => {
+  onWearSavedChange?.(status === "ready" && wearSaved);}, [status, wearSaved, onWearSavedChange]);
 
   useEffect(() => {
     const controller = new AbortController();
