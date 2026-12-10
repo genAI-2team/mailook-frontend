@@ -13,8 +13,37 @@ function encodePhoto(file) {
   });
 }
 
+// [2026-12-10] 보내기 전에 전신 사진을 줄인다. 저장하지 않는 사진이라 서버에서 다시 줄이지 않는다.
+// 긴 변이 MAX_PHOTO_SIDE보다 크면 그 길이로 맞춰 JPEG(품질 0.9)로 다시 만든다. 작으면 원본 그대로 보낸다.
+// 휴대폰 사진(4000px급, 수 MB)이 브라우저 → 백엔드 → 이미지 생성 API로 그대로 옮겨지던 시간을 줄인다.
+const MAX_PHOTO_SIDE = 1536;
+const RESIZED_QUALITY = 0.9;
+
+async function shrinkPhoto(file) {
+  let bitmap;
+  try {
+    // 휴대폰 사진의 회전 정보(EXIF)를 반영해 읽는다.
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  try {
+    const longSide = Math.max(bitmap.width, bitmap.height);
+    if (longSide <= MAX_PHOTO_SIDE) return file;
+    const scale = MAX_PHOTO_SIDE / longSide;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", RESIZED_QUALITY));
+    return blob ?? file;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function generateTryOn(file, clothesIds, signal, onPartial) {
-  const image = await encodePhoto(file);
+  const image = await encodePhoto(await shrinkPhoto(file));
   signal.throwIfAborted();
   // Next.js API 경로로 요청해 응답을 줄 단위로 받습니다.
   const stream = await api.post(path, { image, clothesIds }, {

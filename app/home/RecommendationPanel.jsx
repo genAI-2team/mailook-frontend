@@ -245,12 +245,18 @@ useEffect(() => {
     return (aIndex === -1 ? CATEGORY_ORDER.length : aIndex)
       - (bIndex === -1 ? CATEGORY_ORDER.length : bIndex);
   });
+  
+  // 핏 확인하기: 지금 보이는 입는 옷을 넘긴다. 아직 입기 전이면 추천 ID도 넘겨 그 화면에서 '다른 조합 보기'(regenerate)를 쓸 수 있게 한다.
+  const previewParams = new URLSearchParams();
+  if (!wearSaved && recommendation?.recommendationId) previewParams.append("recommendationId", recommendation.recommendationId);
+  wear.forEach((item) => previewParams.append("clothesId", item.clothesId));
+  const previewHref = previewParams.size ? `/preview?${previewParams}` : "/preview";
   const showChangeNotice = routeChanged || settingsChanged(
     { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
   );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" pad="none" onClick={() => router.push(wear.length ? `/preview?${wear.map((item) => `clothesId=${item.clothesId}`).join("&")}` : "/preview")}>핏 확인하기</Button></div>
+    <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2><Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button></div>
     {busy ? <div className={s.recommendationLoading}>
       <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>
@@ -311,7 +317,7 @@ useEffect(() => {
         {item.storageLocationName || "지정 없음"}
       </p>
       </div>
-      <div className={s.change}><Button variant={changingItem?.clothesId === item.clothesId ? "primary" : "secondary"} size="sm" pad="tight" disabled={saving || wearSaved} aria-expanded={changingItem?.clothesId === item.clothesId} onClick={() => setChangingItem((previous) => previous?.clothesId === item.clothesId ? null : item)}>바꾸기</Button></div>
+      {!wearSaved && <div className={s.change}><Button variant={changingItem?.clothesId === item.clothesId ? "primary" : "secondary"} size="sm" pad="tight" disabled={saving} aria-expanded={changingItem?.clothesId === item.clothesId} onClick={() => setChangingItem((previous) => previous?.clothesId === item.clothesId ? null : item)}>바꾸기</Button></div>}
     </article>
     {/* 바꾸기 패널은 누른 옷 바로 뒤에 두고 한 줄 전체를 차지한다. 같은 줄의 나머지 옷은 dense 배치로 앞줄을 채운다. */}
     {changingItem?.clothesId === item.clothesId && <div className={s.changeSlot}><ClothesChangePanel key={`${recommendation.recommendationId}-${changingItem.clothesId}`} recommendationId={recommendation.recommendationId} item={changingItem} selectedIds={selectedIds} onClose={() => setChangingItem(null)} onSelect={(candidate) => {
@@ -329,7 +335,7 @@ useEffect(() => {
         <Button variant="text" size="sm" pad="none" onClick={() => router.push("/wear/new")}>직접 기록하기</Button>
       </div>
       <div>
-        {recommendation && <Button variant="secondary" disabled={busy || saving || wearSaved || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : "다른 조합 보기"}</Button>}
+        {recommendation && !wearSaved && <Button variant="secondary" disabled={busy || saving || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : "다른 조합 보기"}</Button>}
         {(recommendation || wearSaved) && <Button variant="outline" disabled={busy || saving || wearSaved} onClick={() => { setSaveError(""); setConfirmingRecommendation(recommendation); }}>{wearSaved ? "오늘 기록 저장 완료" : "이걸로 입을게요"}</Button>}
       </div>
     </div>
