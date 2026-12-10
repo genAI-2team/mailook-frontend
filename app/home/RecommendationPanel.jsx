@@ -146,7 +146,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
   );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" size="sm" pad="none" onClick={() => router.push("/closet")}>내 옷장 보기</Button></div>
+    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" pad="none" onClick={() => router.push("/preview")}>핏 확인하기</Button></div>
     {busy ? <div className={s.recommendationLoading}>
       <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>
@@ -200,7 +200,7 @@ export default function RecommendationPanel({ situation, unwell, settingsReady, 
     </>}
     <ConfirmModal open={!busy && !wearSaved && confirmingRecommendation != null && confirmingRecommendation === recommendation}
       title="이 조합으로 입을까요?" message={<div aria-busy={saving}>
-        <p>선택한 옷차림을 오늘 착용 기록으로 저장할까요?</p>
+        <p>선택한 조합을 저장하면 수정할 수 없어요.</p>
         {saveError && <p className={s.note} role="alert">{saveError}</p>}
       </div>} confirmLabel={saving ? "저장 중…" : "저장"} onCancel={() => { if (!saveRequest.current) setConfirmingRecommendation(null); }} onConfirm={saveWearRecord} />
   </section>;
