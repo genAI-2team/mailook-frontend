@@ -1,0 +1,201 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import api from "@/api/client";
+import { getTodayWearRecord } from "@/api/wearRecordApi";
+import { Button, ConfirmModal, Loading, WarmthBar } from "@/components/common";
+import { CLOTHES_CATEGORIES } from "@/constants";
+import { cloToLevel, isPartialWarmth, seasonUseLabel } from "@/utils/warmth";
+import s from "./Home.module.css";
+import { settingsChanged } from "./recommendationChanges";
+import ClothesChangePanel from "./ClothesChangePanel";
+
+async function withWarmth(recommendation, signal) {
+  if (!recommendation) return null;
+  const items = await Promise.all(recommendation.items.map(async (item) => {
+    try {
+      const detail = await api.get(`/api/clothes/${item.clothesId}`, { baseURL: "", signal });
+      return { ...item, clo: detail.clo, seasonUse: detail.seasonUse, storageLocationName: detail.storageLocationName ?? item.storageLocationName };
+    } catch {
+      return item;
+    }
+  }));
+  return { ...recommendation, items };
+}
+
+export default function RecommendationPanel({ situation, unwell, settingsReady, todayPlaceIds, routeChanged = false, routePending = false, onChangesApplied, onRecommendationChange }) {
+  const router = useRouter();
+  const [recommendation, setRecommendation] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [message, setMessage] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [changingItem, setChangingItem] = useState(null);
+  const [confirmingRecommendation, setConfirmingRecommendation] = useState(null);
+  const [wearSaved, setWearSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const selectedIds = useMemo(() => recommendation?.items.map((item) => item.clothesId) ?? [], [recommendation]);
+  const pending = useRef(false);
+  const generation = useRef(null);
+  const saveRequest = useRef(null);
+  const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const [savedRecommendation, todayRecord] = await Promise.all([
+          api.get("/home/recommendation", { baseURL: "", signal: controller.signal }),
+          getTodayWearRecord(controller.signal),
+        ]);
+        // 바꾼 옷은 착용 기록에 저장되므로 같은 추천의 오늘 기록에서 복원한다.
+        const displayed = savedRecommendation && todayRecord?.recommendationId === savedRecommendation.recommendationId && todayRecord.clothes?.length
+          ? { ...savedRecommendation, items: [
+            ...todayRecord.clothes.map((item) => ({ ...item, role: "WEAR" })),
+            ...savedRecommendation.items.filter((item) => item.role !== "WEAR"),
+          ] }
+          : savedRecommendation;
+        const data = await withWarmth(displayed, controller.signal);
+        if (controller.signal.aborted) return;
+        setRecommendation(data);
+        setWearSaved(Boolean(todayRecord?.wearRecordId));
+        onRecommendationChange?.(data);
+        setAppliedSettings((previous) => ({ ...previous, unwell: data?.unwell ?? null }));
+        setStatus("ready");
+      } catch {
+        if (controller.signal.aborted) return;
+        setStatus("error");
+        setMessage("추천과 오늘 착용 기록을 불러오지 못했어요. 다시 시도해 주세요.");
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [attempt, onRecommendationChange]);
+
+  useEffect(() => () => {
+    generation.current?.abort();
+    saveRequest.current?.abort();
+  }, []);
+
+  async function generate(forceNew = false) {
+    if (pending.current || saveRequest.current || wearSaved || !settingsReady || status !== "ready") return;
+    pending.current = true;
+    const controller = new AbortController();
+    generation.current = controller;
+    setStatus("generating");
+    setChangingItem(null);
+    setConfirmingRecommendation(null);
+    setMessage("");
+    // Keep the exact submitted settings: edits made during generation remain unapplied.
+    const submitted = { situation, unwell, todayPlaceIds: [...(todayPlaceIds || [])] };
+    try {
+      const data = await api.post("/home/recommendation", {
+        recommendationId: !forceNew && recommendation?.situation === situation && recommendation?.unwell === unwell
+          ? recommendation.recommendationId : undefined,
+        situation, unwell, todayPlaceIds,
+      }, { baseURL: "", signal: controller.signal, timeout: 180000 });
+      const enriched = await withWarmth(data, controller.signal);
+      if (!controller.signal.aborted) {
+        setRecommendation(enriched);
+        onRecommendationChange?.(enriched);
+        setAppliedSettings(submitted);
+        onChangesApplied?.();
+        setStatus("ready");
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setStatus("ready");
+        setMessage(error.response?.data?.message || "추천을 만들지 못했어요. 옷장과 오늘 동선 설정을 확인하고 다시 시도해 주세요.");
+      }
+    } finally {
+      pending.current = false;
+    }
+  }
+
+  async function saveWearRecord() {
+    if (saveRequest.current || busy || wearSaved || confirmingRecommendation !== recommendation || !recommendation) return;
+    const controller = new AbortController();
+    saveRequest.current = controller;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const result = await api.post(`/home/recommendation/${recommendation.recommendationId}/wear-record`, {
+        clothesIds: recommendation.items.filter((item) => item.role === "WEAR").map((item) => item.clothesId),
+      }, { baseURL: "", signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (!result?.wearRecordId) throw new Error("저장 결과를 확인하지 못했어요. 다시 시도해 주세요.");
+      setWearSaved(true);
+      setChangingItem(null);
+      setConfirmingRecommendation(null);
+    } catch (error) {
+      if (!controller.signal.aborted) setSaveError(error.response?.data?.message || error.message || "착용 기록을 저장하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      if (saveRequest.current === controller) saveRequest.current = null;
+      if (!controller.signal.aborted) setSaving(false);
+    }
+  }
+
+  const busy = routePending || status === "loading" || status === "generating";
+  const wear = recommendation?.items.filter((item) => item.role === "WEAR") || [];
+  const showChangeNotice = routeChanged || settingsChanged(
+    { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
+  );
+
+  return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
+    <div className={s.heading}><h2 id="recommendation-title">추천 조합</h2><Button variant="text" onClick={() => router.push("/closet")}>내 옷장 보기</Button></div>
+    {busy ? <div className={s.recommendationLoading}>
+      <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
+    </div> : <>
+    {showChangeNotice && <div className={s.changeNotice}>
+      <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
+      <Button disabled={busy || saving || wearSaved || status !== "ready" || !settingsReady} onClick={() => generate(true)}>{status === "generating" ? "추천 중…" : "새로 추천받기"}</Button>
+    </div>}
+    {status === "error" && <Button variant="text" onClick={() => {
+      setMessage(""); setStatus("loading"); setAttempt((value) => value + 1);
+    }}>다시 불러오기</Button>}
+    {!busy && status !== "error" && !recommendation && <p className={s.note}>옷장에 등록한 옷으로 오늘의 조합을 추천해 드려요. 오늘 상황을 선택하고 추천을 시작해 보세요.</p>}
+    <div className={s.clothes}>{wear.map((item) => <article key={item.clothesId}>
+      <button type="button" className={`${s.photo} w-full cursor-pointer`} onClick={() => router.push(`/closet/${item.clothesId}`)} aria-label={`${item.name} 옷장 상세 보기`}>
+        {item.imageUrl ? <Image src={item.imageUrl} alt={item.name} fill sizes="(max-width: 767px) 45vw, 160px" className={s.clothesImage} /> : "사진 없음"}
+      </button>
+      <p className={s.category}>{CLOTHES_CATEGORIES[item.category]?.label || item.category || "옷"}</p>
+      <h3>{item.name}</h3>
+      <div className={s.warmth}>{isPartialWarmth(item.category) ? seasonUseLabel(item.seasonUse) : item.clo != null && <WarmthBar level={cloToLevel(item.clo)} />}</div>
+      <p className={s.storage}>
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" width="12" height="12">
+          <path d="M12.5 6.5c0 3.2-4.5 7-4.5 7s-4.5-3.8-4.5-7a4.5 4.5 0 1 1 9 0Z" />
+          <circle cx="8" cy="6.5" r="1.4" />
+        </svg>
+        <span className="sr-only">보관 위치 </span>
+        {item.storageLocationName || "지정 없음"}
+      </p>
+      <div className={s.change}><Button variant={changingItem?.clothesId === item.clothesId ? "primary" : "secondary"} size="sm" pad="tight" disabled={saving || wearSaved} aria-expanded={changingItem?.clothesId === item.clothesId} onClick={() => setChangingItem((previous) => previous?.clothesId === item.clothesId ? null : item)}>바꾸기</Button></div>
+    </article>)}</div>
+    {changingItem && <ClothesChangePanel key={`${recommendation.recommendationId}-${changingItem.clothesId}`} recommendationId={recommendation.recommendationId} item={changingItem} selectedIds={selectedIds} onClose={() => setChangingItem(null)} onSelect={(candidate) => {
+      const updated = { ...recommendation, items: recommendation.items.map((item) => item.clothesId === changingItem.clothesId ? { ...item, ...candidate, originalClothesId: item.originalClothesId ?? item.clothesId } : item) };
+      setRecommendation(updated);
+      onRecommendationChange?.(updated);
+      setChangingItem(null);
+    }} />}
+    {recommendation && <div className={s.reason}><h3>추천 이유</h3><p>{recommendation.reason || "등록된 추천 이유가 없어요."}</p></div>}
+    {message && <p className={s.note} role="alert">{message}</p>}
+    <div className={s.actions}>
+      <div className={s.directRecord}>
+        <span>다른 옷을 입으셨나요? <span aria-hidden="true">→</span></span>
+        <Button variant="text" size="sm" pad="none" onClick={() => router.push("/wear/new")}>직접 기록하기</Button>
+      </div>
+      <div>
+        <Button variant="secondary" disabled={busy || saving || wearSaved || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : recommendation ? "다른 조합 보기" : "추천 시작"}</Button>
+        {(recommendation || wearSaved) && <Button variant="outline" disabled={busy || saving || wearSaved} onClick={() => { setSaveError(""); setConfirmingRecommendation(recommendation); }}>{wearSaved ? "오늘 기록 저장 완료" : "이걸로 입을게요"}</Button>}
+      </div>
+    </div>
+    </>}
+    <ConfirmModal open={!busy && !wearSaved && confirmingRecommendation != null && confirmingRecommendation === recommendation}
+      title="이 조합으로 입을까요?" message={<div aria-busy={saving}>
+        <p>선택한 옷차림을 오늘 착용 기록으로 저장할까요?</p>
+        {saveError && <p className={s.note} role="alert">{saveError}</p>}
+      </div>} confirmLabel={saving ? "저장 중…" : "저장"} onCancel={() => { if (!saveRequest.current) setConfirmingRecommendation(null); }} onConfirm={saveWearRecord} />
+  </section>;
+}
