@@ -1,3 +1,4 @@
+import s from "./WarmthBar.module.css";
 import { WARMTH_COLORS, warmthColor } from "@/utils/warmth";
 
 const LABELS = [
@@ -25,24 +26,24 @@ export default function WarmthBar({ level = 0 }) {
 
   return (
     <div
-      className="inline-flex items-center gap-2 whitespace-nowrap"
+      className={s.bar}
       role="img"
-      aria-label={label ? `옷의 따뜻함 ${label}` : "옷의 따뜻함"}
+      aria-label={label ? `따뜻한 정도 ${label}` : "따뜻한 정도"}
     >
-      <span className="flex items-center gap-0.5" aria-hidden="true">
-        {WARMTH_COLORS.map((segment, index) => {
+      <span className={s.segments} aria-hidden="true">
+        {WARMTH_COLORS.map((_, index) => {
           const amount = Math.min(1, Math.max(0, filled - index));
           return (
-            <span key={segment} className="relative h-1.5 w-3.5 overflow-hidden rounded-[2px] bg-line">
+            <span key={index} className={s.segment}>
               <span
-                className="absolute inset-y-0 left-0"
+                className={s.fill}
                 style={{ width: `${amount * 100}%`, backgroundColor: amount > 0 ? color : "transparent" }}
               />
             </span>
           );
         })}
       </span>
-      {label ? <span className="text-xs text-ink">{label}</span> : null}
+      {label ? <span className={s.label}>{label}</span> : null}
     </div>
   );
 }

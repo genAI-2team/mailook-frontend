@@ -1,0 +1,11 @@
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.button { display: block; flex: 0 0 48px; width: 48px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.button:focus-visible { outline: 2px solid #990635; outline-offset: 2px; }
+.button:disabled { cursor: default; }
+.label { color: #1a1c1f; font-size: 14px; font-weight: 500; text-align: left; }
+.track { position: relative; display: block; flex: 0 0 48px; width: 48px; height: 28px; border-radius: 999px; background: #c7cbd1; transition: background-color .15s; }
+.button[aria-checked="true"] .track { background: #990635; }
+.button:disabled .track { background: #e3e5e8; }
+.thumb { position: absolute; display: block; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.button[aria-checked="true"] .thumb { transform: translateX(20px); }
+.description { margin-top: 8px; color: #5f6670; font-size: 12px; line-height: 1.5; }

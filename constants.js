@@ -88,6 +88,22 @@ export const WEAR_FEEDBACK_LABELS = {
   LIGHTER: "더 가볍게",
   NONE: "피드백 없음",
 };
+
+// 오늘 상황. 백엔드 Situation ENUM과 같은 값을 사용한다.
+export const SITUATION = {
+  INDOOR: "INDOOR",
+  OUTDOOR: "OUTDOOR",
+  MOVING: "MOVING",
+  FORMAL: "FORMAL",
+};
+
+export const SITUATION_OPTIONS = [
+  { value: SITUATION.INDOOR, label: "실내 위주" },
+  { value: SITUATION.OUTDOOR, label: "야외 활동" },
+  { value: SITUATION.MOVING, label: "이동 많음" },
+  { value: SITUATION.FORMAL, label: "격식 있는 자리" },
+];
+
 // [신규 — 2026-11-27] 장소 입력 공통 상수. 백엔드 enum의 이름과 동일하게 사용한다.
 export const PLACE_TYPE = { HOME: "HOME", ACTIVITY: "ACTIVITY" };
 export const PLACE_ENVIRONMENT = { INDOOR: "INDOOR", OUTDOOR: "OUTDOOR", MIXED: "MIXED" };
