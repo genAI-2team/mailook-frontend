@@ -24,6 +24,11 @@
   --color-warn: #b8561c;
   --color-warn-border: #f1c9b0;
   --color-warn-bg: #fdf6f0;
+  /* 날씨 태그: 가장 더운 때 / 가장 추운 때 */
+  --color-warm: #8a5a5c;
+  --color-warm-bg: #fdf3e3;
+  --color-cold: #0b5a86;
+  --color-cold-bg: #eaf2fb;
 }
 
 body {

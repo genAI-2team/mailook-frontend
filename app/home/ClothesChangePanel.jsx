@@ -3,12 +3,13 @@
 import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import api from "@/api/client";
-import { AlertBox, Button, EmptyState, Loading, Pagination, WarmthBar } from "@/components/common";
+import { AlertBox, Button, EmptyState, Loading, Pagination, SeasonTag, WarmthBar } from "@/components/common";
 import { CLOTHES_CATEGORIES } from "@/constants";
-import { cloToLevel, isPartialWarmth, seasonUseLabel } from "@/utils/warmth";
+import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import s from "./Home.module.css";
 
-const PAGE_SIZE = 3;
+// 한 줄 3장씩 두 줄. 6장을 넘을 때만 페이지를 나눈다.
+const PAGE_SIZE = 6;
 
 export default function ClothesChangePanel({ recommendationId, item, selectedIds, onClose, onSelect }) {
   const titleId = useId();
@@ -48,13 +49,13 @@ export default function ClothesChangePanel({ recommendationId, item, selectedIds
             <span className={s.changeCandidatePhoto}>
               {candidate.imageUrl ? <Image src={candidate.imageUrl} alt="" fill sizes="(max-width: 767px) 75vw, 220px" /> : "사진 없음"}
             </span>
-            <span className={s.changeCandidateName}>{candidate.name}</span>
-            <span className={s.warmth}>{isPartialWarmth(candidate.category) ? seasonUseLabel(candidate.seasonUse) : candidate.clo != null && <WarmthBar level={cloToLevel(candidate.clo)} />}</span>
+            <span className={s.changeCandidateName} title={candidate.name}>{candidate.name}</span>
+            <span className={s.warmth}>{isPartialWarmth(candidate.category) ? <SeasonTag seasonUse={candidate.seasonUse} /> : candidate.clo != null && <WarmthBar level={cloToLevel(candidate.clo)} />}</span>
             <span className={s.storage}>{candidate.storageLocationName || "지정 없음"}</span>
           </button>)}
         </div>
         {candidates.length > PAGE_SIZE && <div className={s.changeCandidatePages}><Pagination page={page} totalPages={Math.ceil(candidates.length / PAGE_SIZE)} onChange={setPage} /></div>}
-      </> : <EmptyState title="바꿀 수 있는 옷이 없어요." description="같은 종류의 꺼내 입을 수 있는 다른 옷이 없어요." />)}
+      </> : <div className={s.changeEmpty}><EmptyState title="바꿀 수 있는 옷이 없어요." description="같은 종류의 꺼내 입을 수 있는 다른 옷이 없어요." /></div>)}
     <div className={s.changeCandidateFooter}><Button variant="secondary" size="sm" pad="tight" onClick={onClose}>취소</Button></div>
   </section>;
 }

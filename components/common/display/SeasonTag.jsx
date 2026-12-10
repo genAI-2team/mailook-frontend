@@ -6,7 +6,7 @@ export default function SeasonTag({ seasonUse }) {
   const label = seasonUseLabel(seasonUse);
   if (!label) return null;
   return (
-    <span className="inline-flex h-5 items-center gap-1 rounded-[5px] bg-bg-2 px-1.5 text-xs text-ink">
+    <span className="inline-flex h-4 items-center gap-1 rounded-[4px] bg-bg-2 px-1 text-[11px] text-ink">
       {seasonUse === SEASON_USE.WINTER && (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
           strokeLinecap="round" strokeLinejoin="round" className="size-3 shrink-0 text-sub">

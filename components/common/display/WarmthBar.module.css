@@ -1,5 +1,0 @@
-.bar { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.segments { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
-.segment { position: relative; display: block; flex: 0 0 14px; width: 14px; height: 6px; overflow: hidden; border-radius: 3px; background: #e3e5e8; }
-.fill { position: absolute; top: 0; bottom: 0; left: 0; }
-.label { color: #3f454d; font-size: 12px; font-weight: 400; }

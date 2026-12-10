@@ -1,4 +1,4 @@
-.main { box-sizing: border-box; width: 100%; max-width: 1168px; margin: 0 auto; padding: 32px 24px; color: #1a1c1f; font-size: 14px; font-weight: 400; }
+.main { box-sizing: border-box; width: 100%; max-width: 1168px; margin: 0 auto; padding: 32px 24px 60px; color: #1a1c1f; font-size: 14px; font-weight: 400; }
 .main h1 { font-size: 28px; font-weight: 700; }
 .main h2 { font-size: 18px; font-weight: 700; }
 .main h3 { font-size: 15px; font-weight: 700; }
@@ -8,53 +8,55 @@
 .titleRow,.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .titleRow { margin-top: 4px; }
 .feedback { flex-shrink: 0; color: #5f6670; }
-.weatherScroll { overflow-x: auto; margin: 32px 0 24px; }
+/* 제목 아래 구분선: 선 위 24px, 선 아래 24px(프로토타입과 같다). */
+.weatherScroll { overflow-x: auto; margin: 24px 0 16px; padding-top: 24px; border-top: 1px solid #e3e5e8; }
 .weatherLoading > div > div[aria-hidden="true"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px; gap: 24px; min-width: 1080px; }
 .weatherLoading > div > div[aria-hidden="true"] > div { width: auto; }
 .weatherLoading > div > div[aria-hidden="true"] > div > div:first-child { width: 72px; height: 24px; aspect-ratio: auto; border-radius: 6px; }
-.weatherRow { display: flex; align-items: center; gap: 24px; min-width: 1080px; }
-.weatherStop { display: flex; flex: 1 0 auto; align-items: center; gap: 24px; }
-.weatherCard { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+/* 프로토타입처럼 카드·화살표·요약을 40px 간격으로 두고, 화살표가 두 카드 사이 남는 폭의 가운데에 오게 한다. */
+.weatherRow { display: flex; align-items: center; gap: 40px; min-width: 1080px; }
+.weatherStop { display: contents; }
+.weatherCard { display: flex; flex: 0 1 auto; align-items: center; gap: 28px; }
 .weatherHeading { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5f6670; white-space: nowrap; }
-.badge { display: inline-flex; }
-.badge > span { padding: 4px 10px; border-radius: 6px; background: #e9ebee; color: #3f454d; font-size: 12px; font-weight: 400; line-height: 16px; }
-.badgeWarm > span { background: #fdf3e3; color: #8a5a5c; }
-.badgeCold > span { background: #eaf2fb; color: #0b5a86; }
 .location { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 16px; font-weight: 700; }
 .location svg { flex-shrink: 0; }
 .detail { margin-top: 4px; color: #5f6670; font-size: 12px; }
 .temperature { display: flex; flex-shrink: 0; align-items: center; gap: 12px; white-space: nowrap; }
 .temperature strong { font-size: 28px; line-height: 1; }
 .temperature > span { color: #9ca3af; font-size: 32px; line-height: 1; }
-.arrow { color: #9aa0ab; font-size: 28px; text-align: center; }
+.arrow { margin: 0 auto; color: #9aa0ab; font-size: 28px; text-align: center; }
 .summary { padding-left: 24px; border-left: 1px solid #e3e5e8; color: #5f6670; font-size: 12px; }
 .summary > button { margin-top: 8px; }
 .tags { display: flex; gap: 8px; margin-top: 4px; white-space: nowrap; }
-.tags > span { padding: 4px 10px; }
-.route { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 16px; border-top: 1px solid #e3e5e8; color: #5f6670; font-size: 12px; }
+.route { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 12px; border-top: 1px solid #eef0f2; color: #5f6670; font-size: 12px; }
 .columns { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(0,1fr); gap: 64px; margin-top: 32px; }
-.clothes { display: grid; grid-template-columns: repeat(4,minmax(120px,1fr)); gap: 16px; margin-top: 24px; overflow-x: auto; }
+.clothes { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(4,minmax(120px,1fr)); gap: 16px; margin-top: 24px; overflow-x: auto; }
+.changeSlot { grid-column: 1 / -1; }
+.changeSlot > .changeCandidates { margin-top: 4px; }
 .photo { position: relative; overflow: hidden; display: flex; height: 160px; align-items: center; justify-content: center; border-radius: 12px; background: #e9ebee; color: #5f6670; font-size: 12px; }
 .clothesImage { object-fit: cover; }
-.category { margin-top: 8px; color: #5f6670; font-size: 12px; }
-.clothes h3 { margin-top: 4px; }
+/* 사진 아래 글자 묶음: 분류·이름·따뜻함·보관 위치를 2px 간격으로 붙인다. 이름은 한 줄로 자른다. */
+.cardText { display: flex; min-width: 0; flex-direction: column; gap: 2px; margin-top: 8px; }
+.category { color: #5f6670; font-size: 12px; }
+.cardName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recommendationLoading { margin-top: 24px; }
-.warmth { margin-top: 4px; }
-.warmth [role="img"] > span[aria-hidden="true"] > span { border-radius: 3px; }
-.warmth [role="img"] > span:not([aria-hidden]) { color: #3f454d; }
-.storage { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: #737982; font-size: 11px; }
+/* 따뜻함 막대와 계절 용도 태그가 같은 높이를 쓴다(옷장 카드와 같음). */
+.warmth { display: flex; height: 16px; align-items: center; }
+.storage { display: flex; align-items: center; gap: 4px; color: #5f6670; font-size: 12px; }
 .storage svg { flex-shrink: 0; }
 .change { margin-top: 8px; }
 .changeCandidates { margin-top: 20px; padding: 16px; border-radius: 16px; background: #f7f8f9; }
 .changeCandidateHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .changeCandidateHeading p { color: #737982; font-size: 12px; }
 .changeCandidateGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.changeCandidate { display: flex; min-width: 0; flex-direction: column; padding: 10px; border-radius: 12px; background: white; text-align: left; cursor: pointer; }
+.changeCandidate { display: flex; min-width: 0; flex-direction: column; gap: 3px; padding: 10px; border-radius: 12px; background: white; text-align: left; cursor: pointer; }
 .changeCandidate:hover { outline: 1px solid #990635; }
 .changeCandidate:focus-visible { outline: 2px solid #990635; outline-offset: 2px; }
 .changeCandidatePhoto { position: relative; display: flex; width: 100%; height: 140px; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; background: #e9ebee; color: #5f6670; font-size: 12px; }
-.changeCandidatePhoto img { object-fit: contain; }
-.changeCandidateName { margin-top: 12px; color: #1a1c1f; font-size: 15px; font-weight: 700; }
+.changeCandidatePhoto img { object-fit: cover; }
+.changeCandidateName { overflow: hidden; margin-top: 7px; color: #1a1c1f; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+/* 빈 상태 카드는 패널 바탕(#f7f8f9)과 같은 색이라 보이지 않아서, 후보 카드처럼 흰 카드로 띄운다. */
+.changeEmpty > div { background: #fff; }
 .changeCandidatePages { display: flex; justify-content: center; margin-top: 16px; }
 .changeCandidateFooter { display: flex; justify-content: flex-end; margin-top: 12px; }
 .reason { margin-top: 24px; padding: 16px; border-radius: 12px; background: #f4f5f7; }
@@ -66,8 +68,6 @@
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .note { margin-top: 12px; color: #3f454d; font-size: 13px; line-height: 1.625; }
 .health { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e3e5e8; }
-.health p[id$="-description"] { font-size: 12px; }
-.health label { font-weight: 500; }
 .routeModalIntro { color: #5f6670; line-height: 1.6; }
 .routeModalHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; color: #1a1c1f; font-size: 13px; }
 .routeModalSummary { display: grid; gap: 4px; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #f4f5f7; color: #1a1c1f; }
