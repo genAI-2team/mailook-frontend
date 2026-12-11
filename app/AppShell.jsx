@@ -1,13 +1,10 @@
 "use client";
 
-// 집, 성향 설정을 하지 않은 유저를 구분하기 위하여 useState 추가
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 // [추가 — 2026-11-30] 화면 이동, 공통 인증 상태, 대기·오류 표시 컴포넌트를 사용한다.
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "./context/AuthContext";
 import { AlertBox, Loading, useToast } from "@/components/common";
-import { getMyPlaces } from "@/api/placeEditor";
-import { getUserSetting } from "@/api/userSetting";
 import { getPreference } from "@/api/preference";
 import { takeSummaryNotice } from "./lib/preferenceSummary";
 import { logExecution } from "./lib/logger";
@@ -28,11 +25,8 @@ export default function AppShell({ children }) {
   const { user, isRestoring, authError, retryRestore } = useAuth();
   // [추가 2] 로그인과 계정 생성만 공개한다. '/'를 포함한 나머지는 보호 화면이다.
   // /signup/preference는 계정 생성 후 발급된 JWT가 있어야 하므로 공개 목록에 넣지 않는다.
-  // 추가: 현재 접속한 화면이 홈일 때, 집과 성향의 설정 여부를 검사
+  // [2026-12-11] 홈의 집·체질 설정 확인은 HomePreview가 한다(이미 불러온 장소를 쓰고, 홈 로딩과 같은 화면을 보여 준다).
   const isPublicScreen = pathname === "/login" || pathname === "/signup";
-  const isHomeScreen = pathname === "/" || pathname === "/home";
-  const [isCheckingSetup, setIsCheckingSetup] = useState(true);
-  const [setupError, setSetupError] = useState("");
 
   // [추가 3] 복원이 끝나고 오류도 없는데 회원이 없으면 비로그인으로 판단한다.
   // replace는 현재 보호 화면을 로그인 화면으로 교체해 뒤로가기로 다시 진입하는 것을 줄인다.
@@ -43,55 +37,6 @@ export default function AppShell({ children }) {
     }
   }, [isPublicScreen, isRestoring, authError, user, router]);
 
-  // 홈 진입 시 집과 성향 설정 여부 검사
-useEffect(() => {
-  if (!isHomeScreen || isRestoring || authError || !user?.userId) {
-    return;
-  }
-
-  let cancelled = false;
-
-  async function checkSetup() {
-    setIsCheckingSetup(true);
-    setSetupError("");
-
-    try {
-      // 1. 내 집이 등록되어 있는지 확인
-      const places = await getMyPlaces({ userId: user.userId });
-      if (cancelled) return;
-
-      const hasHome = places.some((place) => place.placeType === "HOME");
-
-      if (!hasHome) {
-      router.replace("/places?mode=complete-places");
-      return;
-      }
-
-      // 2. 내 성향을 저장했는지 확인
-      const setting = await getUserSetting();
-      if (cancelled) return;
-
-      if (!setting) {
-        router.replace("/signup/preference");
-        return;
-      }
-
-      // 3. 둘 다 설정했다면 홈 표시 허용
-      setIsCheckingSetup(false);
-    } catch {
-      if (cancelled) return;
-
-      setSetupError("설정 정보를 확인하지 못했습니다. 새로고침해 주세요.");
-      setIsCheckingSetup(false);
-    }
-  }
-
-  checkSetup();
-
-  return () => {
-    cancelled = true;
-  };
-}, [isHomeScreen, isRestoring, authError, user?.userId, router]);
 
   useEffect(() => {
     if (isPublicScreen || !user?.userId) return undefined;
@@ -150,29 +95,6 @@ useEffect(() => {
   }
 
 
-  // 홈 설정 조회에 실패했을 때
-if (isHomeScreen && setupError) {
-  return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <AlertBox
-        title="설정 정보를 확인하지 못했습니다."
-        message={setupError}
-      />
-    </main>
-  );
-}
-
-// 집과 성향 설정을 검사하거나 설정 화면으로 이동 중일 때
-if (isHomeScreen && isCheckingSetup) {
-  return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <Loading
-        variant="text"
-        title="집과 성향 설정을 확인하고 있습니다."
-      />
-    </main>
-  );
-}
   
   // [변경 7] 가입 경로의 헤더 생략은 인증 검사 이후에 적용한다.
   // 기존에는 가입 경로 전체를 먼저 반환했으나, 이제 성향 입력도 인증을 통과해야 표시된다.

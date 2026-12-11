@@ -7,7 +7,7 @@ const options = { baseURL: "" };
 function myPlaces(response, userId) {
   const rows = Array.isArray(response) ? response : response?.places;
   if (!Array.isArray(rows)) throw new Error("장소 목록 응답 형식을 확인해 주세요.");
-  return rows.map((place) => ({
+  const mine = rows.map((place) => ({
     ...place,
     placeId: place.placeId ?? place.place_id,
     userId: place.userId ?? place.user_id,
@@ -22,6 +22,12 @@ function myPlaces(response, userId) {
       .map((schedule) => schedule.dayOfWeek ?? schedule.day_of_week),
   })).filter((place) => String(place.userId) === String(userId) && !place.deletedAt)
     .sort((a, b) => Number(b.placeType === PLACE_TYPE.HOME) - Number(a.placeType === PLACE_TYPE.HOME));
+  // [2026-12-11] 장소를 받았는데 전부 다른 사용자 것이면 '장소 없음'이 아니라 오류다.
+  // 다른 탭에서 계정을 바꿔 토큰만 바뀐 경우 등. 빈 목록으로 돌려주면 홈이 집 없음으로 보고 장소 설정으로 보낸다.
+  if (rows.length > 0 && !rows.some((place) => String(place.userId ?? place.user_id) === String(userId))) {
+    throw new Error("다른 계정의 장소 목록을 받았어요. 다시 로그인해 주세요.");
+  }
+  return mine;
 }
 
 export async function getMyPlaces({ userId, signal }) {
