@@ -30,6 +30,7 @@ export { ToastProvider, useToast } from "./feedback/Toast";
 export { default as AlertBox } from "./feedback/AlertBox";
 export { default as EmptyState } from "./feedback/EmptyState";
 export { default as Loading } from "./feedback/Loading";
+export { default as StepTitle } from "./feedback/StepTitle";
 
 // 읽기만 하는 표시. WarmthBar는 옷의 따뜻함을 보여 주기만 한다.
 export { default as WarmthBar } from "./display/WarmthBar";

@@ -1,10 +1,13 @@
 // 추천처럼 결과를 기다리는 자리. 스피너 대신 내용 칸 크기의 스켈레톤을 보여 준다.
 // variant로 어떤 칸을 흉내 낼지 정한다. title, message는 스켈레톤 위에 두는 안내 두 줄이다.
-// count는 스켈레톤 카드 수다. overlay를 켜면 안내를 스켈레톤 가운데에 겹친다. 스켈레톤은 흐리게 누르고 안내 위에 작은 스피너를 둔다.
-export default function Loading({ variant = "cards", title, message, overlay = false, count = 3 }) {
-  const text = title || message ? (
+// steps를 넘기면 title 대신 단계별로 바뀌는 제목을 쓴다(StepTitle). count는 스켈레톤 카드 수다. overlay를 켜면 안내를 스켈레톤 가운데에 겹친다. 스켈레톤은 흐리게 누르고 안내 위에 작은 스피너를 둔다.
+import StepTitle from "./StepTitle";
+
+export default function Loading({ variant = "cards", title, message, steps, overlay = false, count = 3 }) {
+  const titleClass = `${overlay ? "text-base" : "text-sm"} font-bold text-ink`;
+  const text = title || steps || message ? (
     <div>
-      {title ? <p className={`${overlay ? "text-base" : "text-sm"} font-bold text-ink`}>{title}</p> : null}
+      {steps ? <StepTitle steps={steps} className={titleClass} /> : title ? <p className={titleClass}>{title}</p> : null}
       {message ? <p className="text-[13px] text-sub">{message}</p> : null}
     </div>
   ) : null;

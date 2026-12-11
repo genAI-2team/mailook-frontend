@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertBox, Button, Chip, Loading, Toggle, Tag } from "@/components/common";
 import s from "./Home.module.css";
+import { RECOMMEND_STEPS } from "./loadingSteps";
 import RecommendationPanel from "./RecommendationPanel";
 import BringItems from "./BringItems";
 import TodayRouteModal from "./TodayRouteModal";
@@ -150,7 +151,7 @@ export default function HomePreview({ dateLabel, dateTime }) {
     : unwellRequest.status === "saving" ? "몸 상태를 저장하고 있어요." : unwellRequest.message;
 
   if (!placesLoaded || missingHome || preferenceStatus !== "ready") {
-    return <main className={s.main}><div className={s.columns}><div className={s.recommendationLoading}><Loading variant="cards" overlay count={8} title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." /></div></div></main>;
+    return <main className={s.main}><div className={s.columns}><div className={s.recommendationLoading}><Loading variant="cards" overlay count={8} steps={RECOMMEND_STEPS} message="날씨와 내 옷장을 함께 보고 있어요." /></div></div></main>;
   }
 
 

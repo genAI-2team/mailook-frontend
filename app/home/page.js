@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import HomePreview from "./HomePreview";
 import { Loading } from "@/components/common";
 import styles from "./Home.module.css";
+import { RECOMMEND_STEPS } from "./loadingSteps";
 
 // 공통 디자인 및 컴포넌트 미지정: 비활성 버튼, TEXT-L/R 테스트 버튼 10개,
 // 테두리 있는 버튼의 hover. 일반 버튼 디자인 적용에서 이 세 항목은 제외.
@@ -30,7 +31,7 @@ export default function HomePage() {
               variant="cards"
               overlay
               count={8}
-              title="오늘 날씨에 맞는 조합을 고르고 있어요"
+              steps={RECOMMEND_STEPS}
               message="날씨와 내 옷장을 함께 보고 있어요."
             />
           </div>

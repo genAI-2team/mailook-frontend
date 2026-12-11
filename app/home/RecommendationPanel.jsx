@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import api from "@/api/client";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, ConfirmModal, Loading, Tag, SeasonTag, WarmthBar } from "@/components/common";
+import { RECOMMEND_STEPS } from "./loadingSteps";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import s from "./Home.module.css";
@@ -258,7 +259,7 @@ useEffect(() => {
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
     <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2>{!wearSaved && <Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button>}</div>
     {busy ? <div className={s.recommendationLoading}>
-      <Loading variant="cards" overlay count={8} title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
+      <Loading variant="cards" overlay count={8} steps={RECOMMEND_STEPS} message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>
     {showChangeNotice && <div className={s.changeNotice}>
       <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
