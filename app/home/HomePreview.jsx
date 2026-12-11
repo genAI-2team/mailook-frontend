@@ -20,9 +20,9 @@ import { useAuth } from "@/app/context/AuthContext";
 
 
 // 핏 확인하기
-function DraftButton({ children, variant = "secondary", onClick }) {
-  if (variant === "text") return <Button variant="text" size="sm" pad="none" onClick={onClick}>{children}</Button>;
-  return <Button variant={variant} onClick={onClick}>{children}</Button>;
+function DraftButton({ children, variant = "secondary", onClick, disabled = false }) {
+  if (variant === "text") return <Button variant="text" size="sm" pad="none" onClick={onClick} disabled={disabled}>{children}</Button>;
+  return <Button variant={variant} onClick={onClick} disabled={disabled}>{children}</Button>;
 }
 
 // 백엔드 WeatherCondition 이름 → 태그 문구. 강풍은 기상청 강풍주의보(14m/s 이상), 바람 강함은 9m/s 이상.
@@ -163,8 +163,11 @@ export default function HomePreview({ dateLabel, dateTime }) {
 
 </div></div>
       {canShowFeedback && (
-        <div className={s.feedback}><span>입고 나갔다 왔다면</span>
-          <DraftButton variant="primary" onClick={() => router.push("/feedback")}>피드백 남기기</DraftButton>
+        // [2026-12-11] 오늘 피드백을 이미 남겼으면 안내 문구 없이 '피드백 완료'를 비활성으로 보여 준다(착용 기록 1건에 피드백 1건).
+        <div className={s.feedback}>{todayWearRecord.feedbackDone
+          ? <DraftButton variant="primary" disabled>피드백 완료</DraftButton>
+          : <><span>입고 나갔다 왔다면</span>
+            <DraftButton variant="primary" onClick={() => router.push("/feedback")}>피드백 남기기</DraftButton></>}
           </div>
       )}    
     </section>

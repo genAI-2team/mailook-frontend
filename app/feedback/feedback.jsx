@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button, Chip, ChoiceCard, Textarea } from "@/components/common";
+import { Button, Chip, ChoiceCard, Textarea, useToast } from "@/components/common";
 import { createFeedback, getWearRecords } from "@/api/feedback";
 import { getTodayWeather } from "@/api/weather";
 import { getClothesDetail } from "@/api/clothesApi";
@@ -217,6 +217,7 @@ export default function Feedback() {
 
 function FeedbackForm({ queryWearRecordId, queryDate }) {
   const router = useRouter();
+  const { showToast } = useToast();
   // 그날(주소의 date, 없으면 오늘) 착용 기록에서 입은 옷과 지금 태그를 채운다. 주소에 기록이 있으면 그 기록을 쓴다.
   const [wearRecordId, setWearRecordId] = useState(null);
   const [wornClothes, setWornClothes] = useState([]);
@@ -350,6 +351,9 @@ function FeedbackForm({ queryWearRecordId, queryDate }) {
         setMessage("몸이 안 좋은 날은 피드백을 저장하지 않아요.");
         return;
       }
+      // [2026-12-11] 오늘 피드백이면 서버가 이어서 내일 추천을 미리 만든다(입은 날 +1일).
+      // 지난 날짜 피드백은 그 다음 날 추천이 이미 있거나 지난 날이라 대부분 만들지 않아 안내하지 않는다.
+      if (wornDate === todayKey()) showToast("내일 추천을 미리 준비해 둘게요");
       router.push("/profile");
     } catch (error) {
       setMessage(errorMessage(error));

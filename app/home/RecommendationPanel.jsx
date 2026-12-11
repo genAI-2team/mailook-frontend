@@ -4,8 +4,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import api from "@/api/client";
+import { getClothes } from "@/api/clothesApi";
 import { useAuth } from "@/app/context/AuthContext";
-import { AlertBox, Button, ConfirmModal, Loading, Tag, SeasonTag, WarmthBar } from "@/components/common";
+import { AlertBox, Button, ConfirmModal, EmptyState, Loading, Tag, SeasonTag, WarmthBar } from "@/components/common";
 import { RECOMMEND_STEPS } from "./loadingSteps";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
@@ -67,15 +68,19 @@ export default function RecommendationPanel({
   const lastGenerationForceNew = useRef(false);
   const saveRequest = useRef(null);
   const autoGenerationAttempted = useRef(false);
+  // [2026-12-11] 꺼내 입을 수 있는 옷이 한 벌도 없으면 추천을 만들지 않고 옷 등록을 안내한다(첫 가입 등).
+  const [closetEmpty, setClosetEmpty] = useState(false);
   const [appliedSettings, setAppliedSettings] = useState({ situation, unwell: null, todayPlaceIds: null });
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const [savedRecommendation, todayRecord] = await Promise.all([
+        const [savedRecommendation, todayRecord, closetPage] = await Promise.all([
           api.get("/home/recommendation", { baseURL: "", signal: controller.signal }),
           readTodayWearRecord(),
+          // 옷장 확인이 실패하면 비었다고 단정하지 않고 지금처럼 추천을 시도한다.
+          getClothes({ storageStatus: "AVAILABLE", page: 1, size: 1, signal: controller.signal }).catch(() => null),
         ]);
         // 바꾼 옷은 착용 기록에 저장되므로 같은 추천의 오늘 기록에서 복원한다.
         const displayed = savedRecommendation && todayRecord?.recommendationId === savedRecommendation.recommendationId && todayRecord.clothes?.length
@@ -88,6 +93,7 @@ export default function RecommendationPanel({
         if (controller.signal.aborted) return;
         setRecommendation(data);
         setWearSaved(Boolean(todayRecord?.wearRecordId));
+        setClosetEmpty(Array.isArray(closetPage?.items) && closetPage.items.length === 0);
         onRecommendationChange?.(data);
         setAppliedSettings((previous) => ({ ...previous, unwell: data?.unwell ?? null }));
         setStatus("ready");
@@ -163,6 +169,7 @@ useEffect(() => {
     !settingsReady ||
     routePending ||
     wearSaved ||
+    closetEmpty ||
     autoGenerationAttempted.current
   ) {
     return;
@@ -176,6 +183,7 @@ useEffect(() => {
   settingsReady,
   routePending,
   wearSaved,
+  closetEmpty,
   generate,
 ]);
 
@@ -256,10 +264,15 @@ useEffect(() => {
     { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
   );
 
+  // 오늘 추천이나 착용 기록이 이미 있으면 옷장이 비어도 그대로 보여 준다.
+  const showClosetEmpty = closetEmpty && !recommendation && !wearSaved;
+
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2>{!wearSaved && <Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button>}</div>
+    <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2>{!wearSaved && !showClosetEmpty && <Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button>}</div>
     {busy ? <div className={s.recommendationLoading}>
       <Loading variant="cards" overlay count={8} steps={RECOMMEND_STEPS} message="날씨와 내 옷장을 함께 보고 있어요." />
+    </div> : showClosetEmpty ? <div className={s.recommendationLoading}>
+      <EmptyState title="아직 옷장이 비어 있어요" description={<>아우터, 상의, 하의를 한 벌 이상씩 등록하면<br />오늘 날씨에 맞는 조합을 추천해 드려요.</>} actionLabel="옷 등록하러 가기" actionHref="/closet/new" />
     </div> : <>
     {showChangeNotice && <div className={s.changeNotice}>
       <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
@@ -331,10 +344,11 @@ useEffect(() => {
     {recommendation && <div className={s.reason}><h3>추천 이유</h3><p>{recommendation.reason || "등록된 추천 이유가 없어요."}</p></div>}
     {message && status !== "error" && <AlertBox title="추천을 만들지 못했어요." message={message} actionLabel="다시 시도" onAction={() => generate(lastGenerationForceNew.current)} />}
     <div className={s.actions}>
-      <div className={s.directRecord}>
+      {/* [2026-12-11] 오늘 착용 기록을 저장한 뒤에는 직접 기록하기를 숨긴다(추천을 골랐든 직접 기록했든). */}
+      {!wearSaved ? <div className={s.directRecord}>
         <span>다른 옷을 입으셨나요? <span aria-hidden="true">→</span></span>
         <Button variant="text" size="sm" pad="none" onClick={() => router.push("/wear/new")}>직접 기록하기</Button>
-      </div>
+      </div> : <div />}
       <div>
         {recommendation && !wearSaved && <Button variant="secondary" disabled={busy || saving || status === "error" || !settingsReady} onClick={() => generate()}>{status === "generating" ? "추천 중…" : "다른 조합 보기"}</Button>}
         {(recommendation || wearSaved) && <Button variant="outline" disabled={busy || saving || wearSaved} onClick={() => { setSaveError(""); setConfirmingRecommendation(recommendation); }}>{wearSaved ? "오늘 기록 저장 완료" : "이걸로 입을게요"}</Button>}
