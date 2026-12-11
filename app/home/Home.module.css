@@ -85,7 +85,7 @@
 .bringItem h3 { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
 .bringItem > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .bringItem span { flex-shrink: 0; max-width: 45%; text-align: right; overflow-wrap: anywhere; color: var(--color-sub-2); font-size: 12px; }
-.bringItem p { margin-top: 4px; color: var(--color-ink-2); font-size: 14px; line-height: 1.625; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bringItem p { margin-top: 4px; color: var(--color-ink-2); font-size: 14px; line-height: 1.625; white-space: pre-wrap; word-break: keep-all; overflow-wrap: break-word; }
 
 /* 내의 확인용 박스 */
 .innerGuide {

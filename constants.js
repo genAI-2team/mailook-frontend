@@ -120,6 +120,7 @@ export const SIGNUP_STEPS = [
   { id: "preference", label: "3 내 체질" },
 ];
 export const OccasionTag = {
+  HOME: "홈웨어",
   OUTING: "외출복",
   WORK: "출근용",
   SPORTS: "운동복",
@@ -169,6 +170,8 @@ export const FEEDBACK_SKIPPED_ON_KEY = "mailook_feedback_skipped_on";
 
 // 옷 상황 태그. 값은 서버 ENUM 이름과 같다. 하나도 없으면 일상이다.
 export const OCCASION_TAG = {
+  // [2026-12-11] 집에서 입는 옷. 이 태그 하나뿐이면 추천하지 않는다.
+  HOME: "HOME",
   OUTING: "OUTING",
   WORK: "WORK",
   SPORTS: "SPORTS",
@@ -176,6 +179,7 @@ export const OCCASION_TAG = {
 };
 
 export const OCCASION_TAG_OPTIONS = [
+  { value: OCCASION_TAG.HOME, label: "집" },
   { value: OCCASION_TAG.OUTING, label: "외출" },
   { value: OCCASION_TAG.WORK, label: "출근" },
   { value: OCCASION_TAG.SPORTS, label: "운동" },
