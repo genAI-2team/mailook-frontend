@@ -70,7 +70,8 @@ export async function generateTryOn(file, clothesIds, signal, onPartial) {
           const bytes = Uint8Array.from(atob(event.image), (character) => character.charCodeAt(0));
           return new Blob([bytes], { type: "image/png" });
         }
-        if (event.type === "error") throw new Error("착용 이미지를 만들지 못했어요. 다시 시도해 주세요.");
+        // [2026-12-11] 사람이 아닌 전신 사진, 옷이 아닌 옷 사진처럼 이유가 있으면 서버 문장을 그대로 보여 준다.
+        if (event.type === "error") throw new Error(event.message || "착용 이미지를 만들지 못했어요. 다시 시도해 주세요.");
       }
     }
   // 성공하거나 중단되면 스트림 리더를 정리합니다.
