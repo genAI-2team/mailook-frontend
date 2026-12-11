@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import api from "@/api/client";
 import { useAuth } from "@/app/context/AuthContext";
 import { AlertBox, Button, ConfirmModal, Loading, Tag, SeasonTag, WarmthBar } from "@/components/common";
+import { RECOMMEND_STEPS } from "./loadingSteps";
 import { CLOTHES_CATEGORIES } from "@/constants";
 import { cloToLevel, isPartialWarmth } from "@/utils/warmth";
 import s from "./Home.module.css";
@@ -246,9 +247,9 @@ useEffect(() => {
       - (bIndex === -1 ? CATEGORY_ORDER.length : bIndex);
   });
   
-  // 핏 확인하기: 지금 보이는 입는 옷을 넘긴다. 아직 입기 전이면 추천 ID도 넘겨 그 화면에서 '다른 조합 보기'(regenerate)를 쓸 수 있게 한다.
+  // 핏 확인하기: 지금 보이는 입는 옷과 추천 ID를 넘겨 그 화면에서 '다른 조합 보기'(regenerate)를 쓸 수 있게 한다. 입기로 저장한 뒤에는 버튼을 숨긴다.
   const previewParams = new URLSearchParams();
-  if (!wearSaved && recommendation?.recommendationId) previewParams.append("recommendationId", recommendation.recommendationId);
+  if (recommendation?.recommendationId) previewParams.append("recommendationId", recommendation.recommendationId);
   wear.forEach((item) => previewParams.append("clothesId", item.clothesId));
   const previewHref = previewParams.size ? `/preview?${previewParams}` : "/preview";
   const showChangeNotice = routeChanged || settingsChanged(
@@ -256,9 +257,9 @@ useEffect(() => {
   );
 
   return <section aria-labelledby="recommendation-title" aria-busy={busy || saving}>
-    <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2><Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button></div>
+    <div className={s.heading}><h2 id="recommendation-title">{wearSaved ? "오늘 입은 조합" : "추천 조합"}</h2>{!wearSaved && <Button variant="text" pad="none" onClick={() => router.push(previewHref)}>핏 확인하기</Button>}</div>
     {busy ? <div className={s.recommendationLoading}>
-      <Loading variant="cards" title="오늘 날씨에 맞는 조합을 고르고 있어요" message="날씨와 내 옷장을 함께 보고 있어요." />
+      <Loading variant="cards" overlay count={8} steps={RECOMMEND_STEPS} message="날씨와 내 옷장을 함께 보고 있어요." />
     </div> : <>
     {showChangeNotice && <div className={s.changeNotice}>
       <p role="status">오늘 상황이 바뀌었어요. 바뀐 상황에 맞춰 다시 추천할까요?</p>
@@ -343,7 +344,7 @@ useEffect(() => {
     <ConfirmModal open={!busy && !wearSaved && confirmingRecommendation != null && confirmingRecommendation === recommendation}
       title="이 조합으로 입을까요?" message={<div aria-busy={saving}>
         <p>선택한 조합을 저장하면 수정할 수 없어요.</p>
-        {saveError && <p className={s.note} role="alert">{saveError}</p>}
+        {saveError && <p className={`${s.note} ${s.error}`} role="alert">{saveError}</p>}
       </div>} confirmLabel={saving ? "저장 중…" : "저장"} onCancel={() => { if (!saveRequest.current) setConfirmingRecommendation(null); }} onConfirm={saveWearRecord} />
   </section>;
 }

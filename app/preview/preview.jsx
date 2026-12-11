@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { generateTryOn } from "@/api/bodyPhotoApi";
 import api from "@/api/client";
 import { getClothes, getClothesDetail } from "@/api/clothesApi";
-import { AlertBox, BackLink, Button, CheckItem, ConfirmModal, EmptyState, Loading, PhotoUpload } from "@/components/common";
+import { AlertBox, BackLink, Button, CheckItem, ConfirmModal, EmptyState, Loading, PhotoUpload, StepTitle } from "@/components/common";
 import { CLOTHES_CATEGORIES, CLOTHES_CATEGORY, STORAGE_STATUS } from "@/constants";
 
 const PREVIEW_CATEGORIES = [
@@ -164,7 +164,7 @@ function FlatPreview({ items, actions, reason }) {
     <>
       <div className="min-w-0 flex-[2_1_520px]">
         <ul aria-label="옷 조합"
-          className="grid h-[360px] gap-2 rounded-2xl border border-line p-3 sm:h-[460px] sm:gap-3"
+          className="grid h-90 gap-2 rounded-2xl border border-line p-3 sm:h-115 sm:gap-3"
           style={{ gridTemplateColumns: columns, gridTemplateRows: `repeat(${BOARD_ROWS}, minmax(0, 1fr))` }}>
           {placed.map(({ item, style }) => (
             <PreviewItem key={item.clothesId} {...item} style={style} />
@@ -189,6 +189,13 @@ function FlatPreview({ items, actions, reason }) {
 
 // [2026-12-10] 지금 화면에 떠 있는 착용 이미지와 같은 사진·같은 조합이면 다시 만들지 않는다(생성 비용·시간 절약).
 // 결과는 화면을 떠나거나 사진을 바꾸면 비워지므로, 막는 기준도 화면에 떠 있는 결과 하나뿐이다(따로 저장하지 않는다).
+// [2026-12-11] 착용 이미지 만드는 동안 제목을 단계별로 바꾼다. 실제 진행 신호가 아니라 실측 평균(약 12.3초, 12/10)에 맞춘 시간이다.
+// 순서는 실제 처리 순서(사진·옷 확인 → 생성 → 결과)와 같고, 마지막 문구는 결과가 올 때까지 유지한다.
+const TRY_ON_STEPS = [
+  { at: 0, title: "사진과 고른 옷을 확인하고 있어요" },
+  { at: 2000, title: "내 사진에 옷을 입혀 보고 있어요" },
+  { at: 10000, title: "이미지를 다듬고 있어요" },
+];
 function tryOnKey(file, clothesIds) {
   return `${file.name}:${file.size}:${file.lastModified}|${[...clothesIds].sort((a, b) => a - b).join(",")}`;
 }
@@ -332,9 +339,9 @@ function PersonalPreview({ items, actions }) {
       <section aria-label="착용 이미지 만드는 중" aria-live="polite"
         className="flex min-h-119 flex-col items-center justify-center gap-3.5 rounded-2xl bg-bg-2 px-5 text-center">
         {/* 생성 API는 진행률을 주지 않아서, 사진 분석 중 화면과 같은 스피너를 쓴다. */}
-        <span aria-hidden="true" className="size-9 rounded-full border-[3px] border-line border-t-brand motion-safe:animate-spin" />
+        <span aria-hidden="true" className="size-7 rounded-full border-[3px] border-line border-t-brand motion-safe:animate-spin" />
         <div className="flex flex-col gap-1">
-          <p className="text-base font-bold text-ink">착용 이미지를 만들고 있어요</p>
+          <StepTitle steps={TRY_ON_STEPS} className="text-base font-bold text-ink" />
           <p className="text-[13px] leading-relaxed text-sub">
             10~20초 정도 걸려요. 잠시만 기다려 주세요.
           </p>

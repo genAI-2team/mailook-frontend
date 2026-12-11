@@ -6,7 +6,7 @@
 .titleBlock { display: flex; flex-direction: column; gap: 6px; }
 .heading h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .heading p { margin: 0; font-size: 14px; color: var(--color-sub); }
-/* 장소 미설정 안내: 마이페이지 상태 안내와 같은 회색 상자 */
+/* 장소 미설정 안내: 내 설정 상태 안내와 같은 회색 상자 */
 .heading p.notice { margin-top: 10px; padding: 12px 16px; border-radius: 12px; background: var(--color-bg-2); font-size: 14px; line-height: 1.55; color: var(--color-ink-2); }
 .steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 6px 12px; border-radius: 999px; background: var(--color-bg-2); color: var(--color-sub); font-size: 13px; }
