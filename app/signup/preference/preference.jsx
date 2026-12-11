@@ -111,7 +111,8 @@ export default function Preference({ variant = "signup" }) {
       await createUserSetting(setting);
       router.push("/");
     } catch (error) {
-      if (error.response?.status === 409) {
+      // [2026-12-11] 409 중 요약 중일 때만 기다린다. 다른 409(기본 설정이 이미 있음 등)를 요약 중으로 읽으면 화면이 멈춘다.
+      if (error.code === "PREFERENCE_SUMMARIZING") {
         try {
           const preference = await getPreference();
           setSummaryAt(preference?.summarizedAt ?? null);
@@ -120,6 +121,11 @@ export default function Preference({ variant = "signup" }) {
         }
         setSummarizing(true);
         setMessage("체질을 정리하고 있어요");
+        return;
+      }
+      // [2026-12-11] 기본 설정과 체질이 이미 다 있으면(장소 단계에서 다시 들어온 경우 등) 할 일이 없으니 홈으로 보낸다.
+      if (error.code === "CONFLICT") {
+        router.push("/");
         return;
       }
       setMessage(errorMessage(error));
