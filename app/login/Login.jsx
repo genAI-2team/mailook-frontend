@@ -25,7 +25,7 @@ export default function Login() {
   const { user, login, logout, isRestoring, authError, retryRestore } = useAuth();
   // useState는 화면에서 기억할 값을 만든다. set으로 시작하는 함수를 호출하면 값이 바뀌고 화면도 갱신된다.
   // 입력창에 적힌 이메일과 비밀번호를 저장한다.
-  const [loginInput, setLoginInput] = useState({ email: "abc11@gmail.com", password: "v1234" });
+  const [loginInput, setLoginInput] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   // 입력창 아래에 표시할 오류를 저장한다. 예: errors.email은 이메일 안내 문구이다.
   const [errors, setErrors] = useState({});

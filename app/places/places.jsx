@@ -39,6 +39,18 @@ export default function Places({ returnToHome = false, returnTo = "/" }) {
     return () => window.removeEventListener("popstate", goHome);
   }, [returnToHome, returnTo, router]);
   const { user, isRestoring } = useAuth();
+  // [2026-12-17] 장소 보완 등록에서 체질이 없으면 버튼을 "저장하고 다음"으로 보여 준다(저장 후 체질 단계로 간다).
+  // null = 아직 확인 전. 확인 전에는 기존 문구를 유지한다.
+  const [hasPreference, setHasPreference] = useState(null);
+  useEffect(() => {
+    if (!returnToHome || isRestoring || !user) return;
+    let active = true;
+    getPreference()
+      .then(() => true)
+      .catch((error) => error.response?.status !== 404)
+      .then((found) => { if (active) setHasPreference(found); });
+    return () => { active = false; };
+  }, [returnToHome, isRestoring, user]);
 
   // [?? ?] ??? ? trace ?? useEffect?? ?? ?? ??? ????.
   // ???? ??? ? ???? logger? new Date()? ?? ??? ? ???? ?? ??.
@@ -402,7 +414,7 @@ export default function Places({ returnToHome = false, returnTo = "/" }) {
               {!returnToHome && !isRestoring && !user?.nickname && (
                 <Button variant="secondary" disabled={busy} onClick={() => navigate("/signup")}>이전</Button>
               )}
-              <Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : returnToHome ? (returnTo === "/" ? "저장하고 메인으로" : "저장하고 돌아가기") : "저장하고 다음"}</Button>
+              <Button type="submit" disabled={busy || isRestoring || !user || input.location_consent !== true}>{busy ? "저장 중…" : returnToHome && hasPreference !== false ? (returnTo === "/" ? "저장하고 메인으로" : "저장하고 돌아가기") : "저장하고 다음"}</Button>
             </div>
           </form>
         </section>

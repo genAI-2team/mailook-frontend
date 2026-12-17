@@ -47,6 +47,7 @@ export default function RecommendationPanel({
   routePending = false,
   onChangesApplied,
   onRecommendationChange,
+  onWearSavedChange,
 }) {
   const router = useRouter();
   const {
@@ -60,6 +61,8 @@ export default function RecommendationPanel({
   const [changingItem, setChangingItem] = useState(null);
   const [confirmingRecommendation, setConfirmingRecommendation] = useState(null);
   const [wearSaved, setWearSaved] = useState(false);
+  // [2026-12-16] 오늘 입은 조합을 저장하면 오늘 상황·몸 상태를 잠그도록 부모(HomePreview)에 알린다.
+  useEffect(() => { onWearSavedChange?.(wearSaved); }, [wearSaved, onWearSavedChange]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const selectedIds = useMemo(() => recommendation?.items.map((item) => item.clothesId) ?? [], [recommendation]);
@@ -260,9 +263,10 @@ useEffect(() => {
   if (recommendation?.recommendationId) previewParams.append("recommendationId", recommendation.recommendationId);
   wear.forEach((item) => previewParams.append("clothesId", item.clothesId));
   const previewHref = previewParams.size ? `/preview?${previewParams}` : "/preview";
-  const showChangeNotice = routeChanged || settingsChanged(
+  // [2026-12-16] 오늘 입은 조합을 저장한 뒤에는 상황이 바뀌어도 새 추천 안내를 띄우지 않는다.
+  const showChangeNotice = !wearSaved && (routeChanged || settingsChanged(
     { situation, unwell, todayPlaceIds: todayPlaceIds || [] }, appliedSettings, settingsReady,
-  );
+  ));
 
   // 오늘 추천이나 착용 기록이 이미 있으면 옷장이 비어도 그대로 보여 준다.
   const showClosetEmpty = closetEmpty && !recommendation && !wearSaved;
